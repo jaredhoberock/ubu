@@ -24,9 +24,10 @@ inline void arrive_and_wait(bool is_first_thread, std::uint32_t num_expected_thr
   std::uint32_t increment = is_first_thread ? (0x80000000 - (num_expected_threads - 1)) : 1;
   
   NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (
-    // update the barrier with memory order release
-    //asm volatile("atom.add.release.gpu.u32 %0,[%1],%2;" : "=r"(oldArrive) : "l"((unsigned int*)arrived), "r"(nb) : "memory");
-    std::uint32_t old_arrived = std::atomic_ref(*counter_and_generation_ptr).fetch_add(increment, std::memory_order_release);
+    // update the barrier with memory order release, atomically across the GPU
+    // std::atomic_ref::fetch_add would be atomic across the system, which costs more than this barrier needs
+    std::uint32_t old_arrived;
+    asm volatile("atom.add.release.gpu.u32 %0,[%1],%2;" : "=r"(old_arrived) : "l"((std::uint32_t*)counter_and_generation_ptr), "r"(increment) : "memory");
   
     std::uint32_t current_arrived;                                                                                                      
     do
