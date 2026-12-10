@@ -175,11 +175,15 @@ std::size_t choose_large_problem_size_using_heuristic(int number_of_arrays_used_
 
 double theoretical_peak_bandwidth_in_gigabytes_per_second(int device = 0)
 {
-  cudaDeviceProp prop;
-  cudaGetDeviceProperties(&prop, device);
+  // CUDA 13 removed cudaDeviceProp::memoryClockRate; the device's attributes report both numbers
+  int memory_clock_khz = 0;
+  cudaDeviceGetAttribute(&memory_clock_khz, cudaDevAttrMemoryClockRate, device);
 
-  double memory_clock_mhz = static_cast<double>(prop.memoryClockRate) / 1000.0;
-  double memory_bus_width_bits = static_cast<double>(prop.memoryBusWidth);
+  int memory_bus_width = 0;
+  cudaDeviceGetAttribute(&memory_bus_width, cudaDevAttrGlobalMemoryBusWidth, device);
+
+  double memory_clock_mhz = static_cast<double>(memory_clock_khz) / 1000.0;
+  double memory_bus_width_bits = static_cast<double>(memory_bus_width);
 
   return (memory_clock_mhz * memory_bus_width_bits * 2 / 8.0) / 1024.0;
 }

@@ -214,6 +214,28 @@ inline cudaGraphNode_t make_memset_node(cudaGraph_t graph, cudaGraphNode_t depen
 
 // graph algorithms
 
+// CUDA 13 gave cudaGraphNodeGetDependencies and cudaGraphNodeGetDependentNodes a parameter
+// that receives the data of each edge; these two functions ask for the nodes alone under either signature
+
+inline cudaError_t get_dependencies(cudaGraphNode_t n, cudaGraphNode_t* dependencies, std::size_t* num_dependencies)
+{
+#if CUDART_VERSION >= 13000
+  return cudaGraphNodeGetDependencies(n, dependencies, nullptr, num_dependencies);
+#else
+  return cudaGraphNodeGetDependencies(n, dependencies, num_dependencies);
+#endif
+}
+
+inline cudaError_t get_dependent_nodes(cudaGraphNode_t n, cudaGraphNode_t* dependent_nodes, std::size_t* num_dependent_nodes)
+{
+#if CUDART_VERSION >= 13000
+  return cudaGraphNodeGetDependentNodes(n, dependent_nodes, nullptr, num_dependent_nodes);
+#else
+  return cudaGraphNodeGetDependentNodes(n, dependent_nodes, num_dependent_nodes);
+#endif
+}
+
+
 inline std::vector<cudaGraphNode_t> dependencies_of(cudaGraphNode_t n)
 {
   if UBU_TARGET(has_runtime())
@@ -221,13 +243,13 @@ inline std::vector<cudaGraphNode_t> dependencies_of(cudaGraphNode_t n)
     std::size_t num_dependencies = 0;
 
     throw_on_error(
-      cudaGraphNodeGetDependencies(n, nullptr, &num_dependencies),
+      get_dependencies(n, nullptr, &num_dependencies),
       "cuda::detail::dependencies_of: After cudaGraphNodeGetDependencies"
     );
 
     std::vector<cudaGraphNode_t> result(num_dependencies);
     throw_on_error(
-      cudaGraphNodeGetDependencies(n, result.data(), &num_dependencies),
+      get_dependencies(n, result.data(), &num_dependencies),
       "cuda::detail::dependencies_of: After cudaGraphNodeGetDependencies"
     );
 
@@ -248,13 +270,13 @@ inline std::vector<cudaGraphNode_t> dependent_nodes_of(cudaGraphNode_t n)
   {
     std::size_t num_dependent_nodes = 0;
     throw_on_error(
-      cudaGraphNodeGetDependentNodes(n, nullptr, &num_dependent_nodes),
+      get_dependent_nodes(n, nullptr, &num_dependent_nodes),
       "cuda::detail::dependent_nodes_of: After cudaGraphNodeGetDependentNodes"
     );
 
     std::vector<cudaGraphNode_t> result(num_dependent_nodes);
     throw_on_error(
-      cudaGraphNodeGetDependentNodes(n, result.data(), &num_dependent_nodes),
+      get_dependent_nodes(n, result.data(), &num_dependent_nodes),
       "cuda::detail::dependent_nodes_of: After cudaGraphNodeGetDependentNodes"
     );
 
