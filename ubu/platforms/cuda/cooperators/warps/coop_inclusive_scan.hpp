@@ -18,11 +18,12 @@ constexpr T coop_inclusive_scan(W self, T value, F binary_op)
 {
   for(int offset = 1; offset <= warp_size/2; offset *= 2)
   {
+    // other combines the values of lanes that come before this lane's
     T other = shuffle_up(self, offset, value);
   
     if(id(self) >= offset)
     {
-      value = binary_op(value, other);
+      value = binary_op(other, value);
     }
   }
 

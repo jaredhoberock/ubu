@@ -38,7 +38,7 @@ constexpr T coop_inclusive_scan(B group, T value, F binary_op)
   {
     if(subgroup_id(group) >= warp)
     {
-      carry = binary_op(warp_sums[warp-1], carry);
+      carry = binary_op(carry, warp_sums[warp-1]);
     }
   }
 
@@ -87,7 +87,7 @@ constexpr std::optional<T> coop_inclusive_scan(B group, std::optional<T> value, 
       {
         if(carry)
         {
-          carry = binary_op(*other, *carry);
+          carry = binary_op(*carry, *other);
         }
         else
         {
