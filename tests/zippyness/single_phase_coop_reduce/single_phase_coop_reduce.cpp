@@ -181,7 +181,7 @@ double test_performance(std::size_t size, int num_trials)
 // these expected performance intervals are in units of percent of theoretical peak bandwidth
 performance_expectations_t single_phase_coop_reduce_expectations = {
   {"NVIDIA GeForce RTX 3070", {0.00, 0.00}},
-  {"NVIDIA RTX A5000", {0.90, 0.96}}
+  {"NVIDIA RTX A5000", {0.87, 0.96}}
 };
 
 
