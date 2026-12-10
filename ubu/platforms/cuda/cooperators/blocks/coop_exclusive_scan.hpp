@@ -47,6 +47,10 @@ constexpr T coop_exclusive_scan(B group, T init, T value, F binary_op)
     }
   }
 
+  // XXX this is not necessary if uninitialized_coop_array's dtor synchronizes
+  //     without it, the caller's next allocation may overwrite warp_sums while a thread of the block still reads it
+  synchronize(group);
+
   // accumulate the carry-in into our exclusive scan result,
   // except for each lane 0, whose result is simply its warp's carry-in
   return is_leader(subgroup(group)) ? carry_in : binary_op(carry_in, exclusive_value);
