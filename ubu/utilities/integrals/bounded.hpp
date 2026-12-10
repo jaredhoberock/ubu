@@ -19,7 +19,7 @@ struct bounded
 
   value_type value{};
 
-  constexpr static constant<b> bound;
+  constexpr static constant<b> bound{};
 
   constexpr bounded(value_type value) noexcept
     : value{value}

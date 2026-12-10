@@ -46,7 +46,7 @@ template<std::size_t axis_, view A, view B, class R>
 class stacked_view : public view_base
 {
   public:
-    static constexpr constant<axis_> axis;
+    static constexpr constant<axis_> axis{};
 
     constexpr stacked_view(A a, B b)
       : a_{a}, b_{b}
