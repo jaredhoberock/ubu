@@ -62,7 +62,7 @@ class inplace_vector
     }
 
     template<vector_like V>
-    constexpr inplace_vector(from_vector_like_t, V&& vec)
+    [[gnu::always_inline]] constexpr inplace_vector(from_vector_like_t, V&& vec)
     {
       #pragma unroll
       for(int i = 0; i < ubu::shape(vec); ++i)
