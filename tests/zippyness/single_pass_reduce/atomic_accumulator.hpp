@@ -56,7 +56,7 @@ class atomic_accumulator
     constexpr static int dynamic_size_in_bytes()
     {
       // we just need one boolean
-      return sizeof(bool);
+      return ubu::dynamic_size_in_bytes_of_coop_alloca(sizeof(bool));
     }
 
     constexpr atomic_accumulator(C& self, I result_iter, F op)

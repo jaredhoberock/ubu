@@ -10,6 +10,7 @@
 #include "../traits/cooperator_size.hpp"
 #include <atomic>
 #include <concepts>
+#include <cstddef>
 #include <optional>
 #include <type_traits>
 
@@ -23,6 +24,8 @@ template<class T, allocating_cooperator C, integral_like S = default_coordinate_
   requires std::is_pointer_v<cooperator_pointer_t<C>>
 class uninitialized_coop_optional_array
 {
+  static_assert(alignof(T) <= alignof(std::max_align_t));
+
   public:
     constexpr uninitialized_coop_optional_array(C& self, S size)
       : self_{self},

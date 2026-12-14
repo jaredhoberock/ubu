@@ -91,7 +91,7 @@ ubu::cuda::event inplace_reduce_after(ubu::cuda::device_executor gpu, ubu::cuda:
 
   // each block needs num_warps Ts in its workspace
   using T = tensor_element_t<I>;
-  auto block_workspace_size = sizeof(T)*(block_size / cuda::warp_size);
+  auto block_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(T)*(block_size / cuda::warp_size));
   auto grid_workspace_size = dynamic_size_in_bytes_of_atomic_accumulator(result, op);
 
   std::pair workspace_shape(block_workspace_size, grid_workspace_size);

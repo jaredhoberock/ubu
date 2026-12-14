@@ -15,7 +15,9 @@ class lookback_storage
   public:
     constexpr static ubu::integral_like auto dynamic_size_in_bytes(Z size)
     {
-      return size * (2 * sizeof(T) + sizeof(status_t));
+      return ubu::dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * size) +
+             ubu::dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * size) +
+             ubu::dynamic_size_in_bytes_of_coop_alloca(sizeof(status_t) * size);
     }
 
     constexpr lookback_storage(C& self, Z size, std::optional<T> carry_in = std::nullopt)
@@ -31,7 +33,9 @@ class lookback_storage
     //     i.e., can't synchronize
     constexpr ~lookback_storage()
     {
-      ubu::coop_dealloca(self_, dynamic_size_in_bytes(size_));
+      ubu::coop_dealloca(self_, sizeof(status_t) * size_);
+      ubu::coop_dealloca(self_, sizeof(T) * size_);
+      ubu::coop_dealloca(self_, sizeof(T) * size_);
     }
 
     // precondition: 0 <= idx and idx < size
@@ -116,7 +120,7 @@ class lookback_storage<T,C,Z>
   public:
     constexpr static ubu::integral_like auto dynamic_size_in_bytes(Z size)
     {
-      return size * sizeof(value_and_status);
+      return ubu::dynamic_size_in_bytes_of_coop_alloca(size * sizeof(value_and_status));
     }
 
     constexpr lookback_storage(C& self, Z size, std::optional<T> carry_in = std::nullopt)

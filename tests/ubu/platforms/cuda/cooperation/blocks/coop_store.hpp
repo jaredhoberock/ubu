@@ -22,7 +22,7 @@ void test_coop_store(int num_warps_per_block, int num_elements_per_block)
   std::span result_view(result.begin(), result.size());
 
   ubu::int2 shape(block_size,1);
-  ubu::int2 workspace_shape(max_num_elements_per_thread * block_size * sizeof(int), 0);
+  ubu::int2 workspace_shape(dynamic_size_in_bytes_of_coop_alloca(max_num_elements_per_thread * block_size * sizeof(int)), 0);
 
   bulk_execute_with_workspace(cuda::device_executor(),
                               cuda::device_allocator<std::byte>(),

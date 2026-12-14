@@ -94,7 +94,7 @@ ubu::cuda::event inclusive_scan_after(ubu::cuda::device_executor gpu, ubu::cuda:
   auto tile_size = max_num_elements_per_thread * block_size;
 
   std::pair shape(block_size, num_blocks);
-  std::pair workspace_shape(sizeof(T) * tile_size, dynamic_size_in_bytes_of_lookback_array<T>(num_blocks));
+  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * tile_size), dynamic_size_in_bytes_of_lookback_array<T>(num_blocks));
 
   // circle build 208 -sm_80: 59 registers
   // 399.384 GB/s ~ 91% peak bandwidth on RTX 3070

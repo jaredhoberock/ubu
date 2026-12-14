@@ -41,7 +41,7 @@ ubu::cuda::event store_after(ubu::cuda::device_executor gpu, ubu::cuda::device_a
 
   // kernel configuration
   std::pair kernel_shape(block_size, num_blocks);
-  std::pair workspace_shape(constant<sizeof(T)>() * tile_size, 0_c);
+  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(constant<sizeof(T)>() * tile_size), 0_c);
 
   // 20 registers / 408.911 GB/s ~ 93% peak bandwidth on RTX 3070
   return bulk_execute_with_workspace_after(gpu,

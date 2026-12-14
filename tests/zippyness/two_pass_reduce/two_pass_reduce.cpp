@@ -89,7 +89,7 @@ ubu::cuda::event two_pass_reduce(ubu::cuda::device_executor gpu, ubu::cuda::devi
   auto [block_size, num_blocks] = shape;
 
   // each block needs num_warps Ts in its workspace
-  auto local_workspace_size = sizeof(T)*(block_size / cuda::warp_size);
+  auto local_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(T)*(block_size / cuda::warp_size));
   std::pair workspace_shape(local_workspace_size,0_c);
 
   // zeroth phase, allocate temporary storage for sums

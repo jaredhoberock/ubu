@@ -69,10 +69,10 @@ ubu::cuda::event single_phase_coop_reduce(ubu::cuda::coop_executor gpu, ubu::cud
 
   // each block needs num_warps Ts in its workspace
   using T = tensor_element_t<I>;
-  int block_workspace_shape = sizeof(T) * (num_threads / cuda::warp_size);
+  int block_workspace_shape = dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * (num_threads / cuda::warp_size));
 
   // the grid needs num_blocks Ts in its workspace
-  int grid_workspace_shape = sizeof(T) * num_blocks;
+  int grid_workspace_shape = dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * num_blocks);
 
   std::pair workspace_shape(block_workspace_shape, grid_workspace_shape);
 

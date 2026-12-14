@@ -74,7 +74,7 @@ void test_values(int block_size)
   std::span result_view(result.data(), result.size());
 
   int num_warps = block_size / cuda::warp_size;
-  int block_workspace_size = sizeof(affine) * num_warps;
+  int block_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(affine) * num_warps);
 
   bulk_execute_with_workspace(cuda::device_executor(),
                               cuda::device_allocator<std::byte>(),
@@ -124,7 +124,7 @@ void test_optionals(int block_size, int num_holes)
   std::span result_view(result.data(), result.size());
 
   int num_warps = block_size / cuda::warp_size;
-  int block_workspace_size = sizeof(std::optional<affine>) * num_warps;
+  int block_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(std::optional<affine>) * num_warps);
 
   bulk_execute_with_workspace(cuda::device_executor(),
                               cuda::device_allocator<std::byte>(),

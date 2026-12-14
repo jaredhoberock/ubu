@@ -29,7 +29,7 @@ void test(int num_warps)
   device_vector<int> result(1, -1);
   std::span result_view(result.data(), result.size());
 
-  auto workspace_size = sizeof(int) * num_warps;
+  auto workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(int) * num_warps);
 
   bulk_execute_with_workspace(cuda::device_executor(),
                               cuda::device_allocator<std::byte>(),

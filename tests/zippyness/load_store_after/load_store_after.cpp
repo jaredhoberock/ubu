@@ -59,7 +59,7 @@ ubu::cuda::event load_store_after(ubu::cuda::device_executor gpu, ubu::cuda::dev
 
   // kernel configuration
   std::pair kernel_shape(block_size, num_blocks);
-  std::pair workspace_shape(constant<sizeof(T)>() * tile_size, 0_c);
+  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(constant<sizeof(T)>() * tile_size), 0_c);
 
   // circle build 203 -sm_80: 40 registers
   // 685.436 GB/s ~91% peak bandwidth on RTX A5000

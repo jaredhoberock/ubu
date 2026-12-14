@@ -45,7 +45,7 @@ void test(int block_size, int num_holes, bool with_init)
   std::span result_view(result);
 
   int num_warps = block_size / cuda::warp_size;
-  int block_workspace_size = sizeof(std::optional<int>) * num_warps;
+  int block_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(std::optional<int>) * num_warps);
 
   std::optional init = with_init ? std::nullopt : std::optional(13);
   auto op = std::plus();

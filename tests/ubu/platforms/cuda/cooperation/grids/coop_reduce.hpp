@@ -33,8 +33,8 @@ void test(int num_warps_per_block, int num_blocks)
 
   ubu::int2 grid_shape(block_size, num_blocks);
 
-  auto inner_workspace_size = sizeof(int) * num_warps_per_block;
-  auto outer_workspace_size = sizeof(int) * num_blocks;
+  auto inner_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(int) * num_warps_per_block);
+  auto outer_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(int) * num_blocks);
   ubu::int2 workspace_shape(inner_workspace_size, outer_workspace_size);
 
   bulk_execute_with_workspace(cuda::coop_executor(),

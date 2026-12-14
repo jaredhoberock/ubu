@@ -16,6 +16,7 @@
 #include "../traits/cooperator_pointer.hpp"
 #include "../traits/cooperator_size.hpp"
 #include <concepts>
+#include <cstddef>
 #include <optional>
 #include <memory>
 
@@ -25,6 +26,8 @@ namespace ubu
 template<class T, allocating_cooperator C, integral_like S = default_coordinate_t<cooperator_size_t<C>>>
 class uninitialized_coop_array
 {
+  static_assert(alignof(T) <= alignof(std::max_align_t));
+
   public:
     using pointer = reinterpret_pointer_result_t<T,cooperator_pointer_t<C>>;
 

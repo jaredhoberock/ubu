@@ -79,7 +79,7 @@ ubu::cuda::event load_scan_store_tiles_after(ubu::cuda::device_executor gpu, ubu
 
   // kernel configuration
   std::pair shape(block_size, num_blocks);
-  std::pair workspace_shape(sizeof(T) * tile_size, 0);
+  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * tile_size), 0);
 
   // circle build 208 -sm_80: 61 registers
   // 402.968 GB/s ~ 92% peak bandwidth on RTX 3070

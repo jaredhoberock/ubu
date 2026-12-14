@@ -74,7 +74,7 @@ void test_values(int block_size)
   std::span result_view(result.data(), result.size());
 
   int num_warps = block_size / cuda::warp_size;
-  int block_workspace_size = sizeof(affine) * num_warps;
+  int block_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(affine) * num_warps);
 
   affine init{7, 11};
 
@@ -125,7 +125,7 @@ void test_optionals(int block_size, int num_holes, bool with_init)
   std::span result_view(result.data(), result.size());
 
   int num_warps = block_size / cuda::warp_size;
-  int block_workspace_size = sizeof(std::optional<affine>) * num_warps;
+  int block_workspace_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(std::optional<affine>) * num_warps);
 
   std::optional<affine> init = with_init ? std::optional(affine{7, 11}) : std::nullopt;
 

@@ -45,7 +45,7 @@ void test(int block_size, int num_holes)
   std::span result_view(result.data(), result.size());
 
   int num_warps = block_size / cuda::warp_size;
-  int smem_size = sizeof(int) * (block_size + num_warps);
+  int smem_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(int) * (block_size + num_warps));
 
   bulk_execute_with_workspace(cuda::device_executor(),
                               cuda::device_allocator<std::byte>(),

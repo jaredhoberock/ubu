@@ -48,7 +48,7 @@ void test_correctness(int block_size, int num_valid)
   std::span result_view(result.data(), result.size());
 
   int num_warps = block_size / cuda::warp_size;
-  int local_memory_size = (sizeof(int) * block_size) + (sizeof(int) * num_warps);
+  int local_memory_size = dynamic_size_in_bytes_of_coop_alloca(sizeof(int) * block_size) + dynamic_size_in_bytes_of_coop_alloca(sizeof(int) * num_warps);
 
   bulk_execute_with_workspace(cuda::device_executor(),
                               cuda::device_allocator<std::byte>(),

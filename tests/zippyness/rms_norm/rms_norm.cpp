@@ -114,10 +114,11 @@ constexpr ubu::vector_like auto weight_slices(std::span<T> weight)
 
 
 // The block reduction stages one T per warp through a buffer sized
-// subgroup_size(block); the broadcast that follows it needs one more.
+// subgroup_size(block); the broadcast that follows it allocates one T
+// after that buffer is given back.
 constexpr std::size_t local_workspace_size()
 {
-  return sizeof(float) * (ubu::cuda::warp_size + 1);
+  return ubu::dynamic_size_in_bytes_of_coop_alloca(sizeof(float) * ubu::cuda::warp_size);
 }
 
 
