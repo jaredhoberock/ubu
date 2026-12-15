@@ -71,7 +71,7 @@ inline uint16_t arrive_and_wait_and_sum(uint16_t value, uint32_t num_expected_th
   const uint32_t counter_mask = generation_bit - 1;
 
   // add our value to the accumulator
-  fetch_add_to_lower_half(accumulator_ptr, value);
+  fetch_add(accumulator_ptr, value);
 
   // increment the thread counter
   uint32_t old_counter_and_generation = fetch_add(counter_and_generation_ptr, 1);
