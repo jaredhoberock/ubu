@@ -133,7 +133,7 @@ class uninitialized_coop_optional_array
       return valid_bits()[word] & (1 << bit);
     }
 
-    C& self_;
+    C self_;
     [[no_unique_address]] S size_;
     T* allocation_;
 };

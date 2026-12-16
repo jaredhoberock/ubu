@@ -115,7 +115,7 @@ class uninitialized_coop_array
     }
 
   private:
-    C& self_;
+    C self_;
     [[no_unique_address]] S size_;
     pointer data_;
 };
