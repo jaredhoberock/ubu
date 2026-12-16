@@ -98,7 +98,7 @@ ubu::cuda::event inclusive_scan_after(ubu::cuda::device_executor gpu, ubu::cuda:
 
   // circle build 208 -sm_80: 59 registers
   // 399.384 GB/s ~ 91% peak bandwidth on RTX 3070
-  // 653.928 GB/s ~ 87% peak bandwidth on RTX A5000
+  // 663.124 GB/s ~ 88% peak bandwidth on RTX A5000
   return bulk_execute_with_workspace_after(gpu, alloc,
                                            before,
                                            shape, workspace_shape,
@@ -248,7 +248,7 @@ double test_performance(std::size_t size, std::size_t num_trials)
 // these expected performance intervals are in units of percent of theoretical peak bandwidth
 performance_expectations_t single_pass_reduce_expectations = {
   {"NVIDIA GeForce RTX 3070", {0.90, 0.92}},
-  {"NVIDIA RTX A5000", {0.85, 0.88}}
+  {"NVIDIA RTX A5000", {0.87, 0.89}}
 };
 
 int main(int argc, char** argv)
