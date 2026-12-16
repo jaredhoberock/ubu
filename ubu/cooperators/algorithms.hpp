@@ -5,6 +5,7 @@
 #include "algorithms/coop_copy.hpp"
 #include "algorithms/coop_exclusive_scan.hpp"
 #include "algorithms/coop_exclusive_scan_and_fold.hpp"
+#include "algorithms/coop_fill.hpp"
 #include "algorithms/coop_for_each.hpp"
 #include "algorithms/coop_load.hpp"
 #include "algorithms/coop_load_columns.hpp"
