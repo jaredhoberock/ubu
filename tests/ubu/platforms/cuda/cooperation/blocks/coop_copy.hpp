@@ -22,7 +22,8 @@ void test_coop_copy(int num_warps_per_block, int num_elements_per_thread)
 
   bulk_execute(cuda::device_executor(), ubu::int2(block_size, 1), [=](ubu::int2 coord)
   {
-    basic_cooperator block(coord.x, block_size, cuda::block_workspace{});
+    cuda::block_workspace workspace;
+    basic_cooperator block(coord.x, block_size, workspace);
 
     coop_copy(block, input_view, result_view);
   });

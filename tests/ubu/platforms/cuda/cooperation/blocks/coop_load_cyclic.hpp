@@ -27,7 +27,8 @@ void test_coop_load_cyclic(int num_warps_per_block, int num_elements_per_block)
                shape,
                [=](ubu::int2 coord)
   {
-    basic_cooperator block(coord.x, shape.x, cuda::block_workspace());
+    cuda::block_workspace workspace;
+    basic_cooperator block(coord.x, shape.x, workspace);
 
     inplace_vector thread_values = coop_load_cyclic<max_num_elements_per_thread>(block, input_view);
 

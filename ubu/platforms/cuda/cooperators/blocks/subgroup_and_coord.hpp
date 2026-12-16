@@ -22,7 +22,7 @@ constexpr auto subgroup_and_coord(B block)
 {
   int lane = coord(block) % warp_size;
   int which_warp = coord(block) / warp_size;
-  return std::pair(basic_cooperator(lane, warp_size, warp_workspace{}), which_warp);
+  return std::pair(basic_cooperator(lane, warp_size, any_warp_workspace), which_warp);
 }
 
 } // end ubu::cuda

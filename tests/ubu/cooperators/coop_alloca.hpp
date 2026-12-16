@@ -29,7 +29,8 @@ void test_coop_alloca()
 
   // a workspace that is a stack of bytes which begins aligned
   alignas(std::max_align_t) std::byte storage[4 * alignment];
-  ns::basic_cooperator self(0, 1, std::span<std::byte>(storage));
+  std::span<std::byte> workspace(storage);
+  ns::basic_cooperator self(0, 1, workspace);
 
   std::byte* first = ns::coop_alloca(self, 1);
   std::byte* second = ns::coop_alloca(self, 1);

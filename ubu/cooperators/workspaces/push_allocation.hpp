@@ -4,6 +4,7 @@
 #include "../../places/memory/data.hpp"
 #include "../../places/memory/views/get_buffer.hpp"
 #include "detail/advance_data.hpp"
+#include <cstddef>
 
 namespace ubu
 {
@@ -51,7 +52,8 @@ struct dispatch_push_allocation
   {
     buffer_like auto& buffer = get_buffer(ws);
     pointer_like auto result = data(buffer);
-    detail::advance_data(buffer, n);
+    // advance by a pointer difference, which the compiler can cancel with the pop that undoes it
+    detail::advance_data(buffer, std::ptrdiff_t(n));
     return result;
   }
 };

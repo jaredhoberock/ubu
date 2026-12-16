@@ -23,7 +23,8 @@ void test_coop_store_cyclic(int num_warps_per_block, int num_elements_per_block)
                shape,
                [=](ubu::int2 coord)
   {
-    basic_cooperator block(coord.x, shape.x, cuda::block_workspace());
+    cuda::block_workspace workspace;
+    basic_cooperator block(coord.x, shape.x, workspace);
 
     size_t n = ceil_div(num_elements_per_block, block_size);
 

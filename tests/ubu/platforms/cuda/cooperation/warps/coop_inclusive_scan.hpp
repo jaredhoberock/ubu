@@ -70,7 +70,8 @@ void test_warp_like_inclusive_scan(int num_holes)
 
   bulk_execute(cuda::device_executor(), ubu::int2(cuda::warp_size, 1), [=](ubu::int2 coord)
   {
-    basic_cooperator warp(coord.x, cuda::warp_size, cuda::warp_workspace{});
+    cuda::warp_workspace workspace;
+    basic_cooperator warp(coord.x, cuda::warp_size, workspace);
 
     std::optional value = input_view[coord.x];
 

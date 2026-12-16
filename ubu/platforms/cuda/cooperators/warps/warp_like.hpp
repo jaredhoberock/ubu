@@ -36,6 +36,10 @@ struct warp_workspace
 };
 
 
+// the warp of a block refers to this workspace
+inline constexpr warp_workspace any_warp_workspace{};
+
+
 // XXX we may wish to require that size(warp_like) must equal warp_size
 template<class C>
 concept warp_like =

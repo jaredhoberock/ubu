@@ -3,6 +3,7 @@
 #include "../../detail/prologue.hpp"
 #include "../../places/memory/views/get_buffer.hpp"
 #include "detail/advance_data.hpp"
+#include <cstddef>
 
 namespace ubu
 {
@@ -48,7 +49,8 @@ struct dispatch_pop_allocation
               and detail::advanceable_span_like<buffer_t<W>,int>)
   constexpr void operator()(W& ws, int n) const
   {
-    detail::advance_data(get_buffer(ws), -n);
+    // retreat by a pointer difference, which the compiler can cancel with the push it undoes
+    detail::advance_data(get_buffer(ws), -std::ptrdiff_t(n));
   }
 };
 

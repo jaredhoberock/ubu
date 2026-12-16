@@ -39,7 +39,8 @@ struct dispatch_get_local_workspace
     requires has_local_workspace_member_variable<T&&>
   constexpr workspace decltype(auto) operator()(T&& arg) const
   {
-    return std::forward<T>(arg).local_workspace;
+    // return a reference to the member
+    return (std::forward<T>(arg).local_workspace);
   }
 
   template<class T>
