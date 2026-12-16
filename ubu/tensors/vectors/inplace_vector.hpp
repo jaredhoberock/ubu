@@ -233,7 +233,7 @@ class inplace_vector
     constexpr T& emplace_back(Args&&... args)
     {
       std::construct_at(data() + size_, std::forward<Args>(args)...);
-      ++size_;
+      size_ = size_ + 1;
       return back();
     }
 
@@ -249,7 +249,7 @@ class inplace_vector
 
     constexpr void pop_back()
     {
-      --size_;
+      size_ = size_ - 1;
       std::destroy_at(data() + size_);
     }
 
