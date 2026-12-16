@@ -1,5 +1,6 @@
 #include <array>
 #include <cassert>
+#include <span>
 #include <type_traits>
 #include <ubu/tensors/vectors/inplace_vector.hpp>
 #include <utility>
@@ -13,19 +14,19 @@ void test_inplace_vector()
   static_assert(std::is_trivially_destructible_v<inplace_vector<int,10>>);
 
   {
-    // test push_back
+    // test default construction
 
     inplace_vector<int,4> vec;
 
     assert(vec.empty());
+  }
 
-    vec.push_back(7);
+  {
+    // test construction from a view
 
-    assert(1 == vec.size());
-    assert(7 == vec.back());
+    std::array<int,2> numbers = {7, 13};
 
-    int value = 13;
-    vec.push_back(value);
+    inplace_vector<int,4> vec(from_vector_like, std::span(numbers));
 
     assert(2 == vec.size());
     assert(7 == vec[0]);
@@ -41,35 +42,19 @@ void test_inplace_vector()
   }
 
   {
-    // test emplace_back
+    // test construction from a size and a value
 
-    inplace_vector<std::pair<int,int>,4> vec;
-
-    std::pair<int,int>& result = vec.emplace_back(7, 13);
-
-    assert(1 == vec.size());
-    assert(&result == &vec[0]);
-    assert(7 == vec[0].first);
-    assert(13 == vec[0].second);
-  }
-
-  {
-    // test pop_back
-
-    inplace_vector<int,4> vec;
-
-    vec.push_back(7);
-    vec.push_back(13);
-    vec.pop_back();
+    inplace_vector<int,4> vec(1, 7);
 
     assert(1 == vec.size());
     assert(7 == vec.back());
+    assert(element_exists(vec, 0));
     assert(not element_exists(vec, 1));
 
-    vec.pop_back();
+    inplace_vector<int,4> empty_vec(0, 7);
 
-    assert(vec.empty());
-    assert(not element_exists(vec, 0));
+    assert(empty_vec.empty());
+    assert(not element_exists(empty_vec, 0));
   }
 
   {

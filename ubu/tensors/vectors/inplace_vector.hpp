@@ -54,10 +54,15 @@ class inplace_vector
     template<std::input_iterator I, std::sentinel_for<I> S>
     constexpr inplace_vector(I begin, S end)
     {
-      // XXX this is not gonna be unrolled
-      for(; begin != end; ++begin)
+      #pragma unroll
+      for(int i = 0; i < capacity(); ++i)
       {
-        push_back(*begin);
+        if(begin != end)
+        {
+          std::construct_at(data() + i, *begin);
+          size_ = size_ + 1;
+          ++begin;
+        }
       }
     }
 
@@ -228,30 +233,12 @@ class inplace_vector
     }
 
     // modifiers
-    template<class... Args>
-      requires std::constructible_from<T,Args&&...>
-    constexpr T& emplace_back(Args&&... args)
-    {
-      std::construct_at(data() + size_, std::forward<Args>(args)...);
-      size_ = size_ + 1;
-      return back();
-    }
-
-    constexpr T& push_back(const T& value)
-    {
-      return emplace_back(value);
-    }
-
-    constexpr T& push_back(T&& value)
-    {
-      return emplace_back(std::move(value));
-    }
-
-    constexpr void pop_back()
-    {
-      size_ = size_ - 1;
-      std::destroy_at(data() + size_);
-    }
+    // XXX there is no push_back, emplace_back, or pop_back
+    //     push_back and emplace_back construct an element at position size()
+    //     when size() is known only at run time, as it is after a push_back that depends on data
+    //     or after construction from a view, the elements go to local memory instead of registers
+    //     pop_back does the same when it destroys an element whose type has a nontrivial destructor
+    //     instead, construct the vector from a view of constant shape with the from_vector_like ctor or with load
 
     constexpr void clear()
     {
