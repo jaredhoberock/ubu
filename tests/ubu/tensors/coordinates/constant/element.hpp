@@ -55,6 +55,7 @@ void test_element_t()
   static_assert(std::same_as<int, ns::element_t<int, constant<0>>>);
   static_assert(std::same_as<unsigned int, ns::element_t<unsigned int, constant<0>>>);
   static_assert(std::same_as<std::size_t, ns::element_t<std::size_t, constant<0>>>);
+  static_assert(std::same_as<constant<13>, ns::element_t<constant<13>, constant<0>>>);
   static_assert(std::same_as<char, ns::element_t<std::tuple<char>, constant<0>>>);
 
   // test homogeneous pairs
@@ -128,6 +129,7 @@ void test_element_cpo()
   {              int x{13}; assert(13 == ns::element(x, 0_c)); }
   {     unsigned int x{13}; assert(13 == ns::element(x, 0_c)); }
   {      std::size_t x{13}; assert(13 == ns::element(x, 0_c)); }
+  {     constant<13> x;     assert(13 == ns::element(x, 0_c)); }
   { std::tuple<char> x{13}; assert(13 == ns::element(x, 0_c)); }
 
   // test homogeneous pairs

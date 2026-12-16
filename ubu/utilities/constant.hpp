@@ -53,7 +53,7 @@ struct constant
 
   // element(number, constant) returns the number when the constant value is 0
   template<class N>
-    requires (v == 0 and std::integral<std::remove_cvref_t<N>>)
+    requires (v == 0 and integral_like<std::remove_cvref_t<N>>)
   friend constexpr decltype(auto) element(N&& number, constant)
   {
     return std::forward<N>(number);
