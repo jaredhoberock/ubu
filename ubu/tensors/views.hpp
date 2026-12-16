@@ -20,6 +20,7 @@
 #include "views/nestled_view.hpp"
 #include "views/quilt.hpp"
 #include "views/repeat.hpp"
+#include "views/reshape.hpp"
 #include "views/slices.hpp"
 #include "views/stack.hpp"
 #include "views/tabulate.hpp"

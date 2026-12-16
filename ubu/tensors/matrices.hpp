@@ -2,6 +2,7 @@
 
 #include "../detail/prologue.hpp"
 
+#include "matrices/column.hpp"
 #include "matrices/column_major_layout.hpp"
 #include "matrices/column_major_like.hpp"
 #include "matrices/columns.hpp"
@@ -10,6 +11,7 @@
 #include "matrices/matrix_height.hpp"
 #include "matrices/matrix.hpp"
 #include "matrices/matrix_width.hpp"
+#include "matrices/row.hpp"
 #include "matrices/row_major_layout.hpp"
 #include "matrices/rows.hpp"
 #include "matrices/transpose.hpp"
