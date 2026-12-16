@@ -132,8 +132,10 @@ struct dispatch_trim
         // XXX it might be better instead to call a CPO first(span, bounded_shape) or take(span, bounded_shape)
         return fancy_span(data(std::forward<T>(tensor)), bounded_shape);
       }
-
-      return trimmed_view(all(std::forward<T>(tensor)), bounded_shape);
+      else
+      {
+        return trimmed_view(all(std::forward<T>(tensor)), bounded_shape);
+      }
     }
   }
 };
