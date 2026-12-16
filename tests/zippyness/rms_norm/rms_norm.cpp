@@ -7,6 +7,7 @@
 #include "validate.hpp"
 #include <cuda_runtime_api.h>
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -15,6 +16,8 @@
 #include <optional>
 #include <random>
 #include <span>
+#include <string_view>
+#include <system_error>
 #include <vector>
 #include <ubu/ubu.hpp>
 
@@ -43,9 +46,8 @@ using thread_registers = ubu::inplace_vector<float, cols_per_thread>;
 using thread_quads = ubu::inplace_vector<quad, quads_per_thread>;
 
 
-// inplace_vector::push_back does not compile here -- ++size_ has no candidate
-// because bounded has no operator++ -- so both of these size the result up
-// front and assign through operator[].
+// inplace_vector has no push_back, so both of these size the result up front
+// and assign through operator[].
 constexpr thread_registers flatten(const thread_quads& quads)
 {
   thread_registers result(cols_per_thread, 0.f);
@@ -355,9 +357,35 @@ int main(int argc, char** argv)
 {
   using namespace ubu;
 
-  int num_rows = (argc > 1) ? std::atoi(argv[1]) : 4096;
-  int num_launches = (argc > 2) ? std::atoi(argv[2]) : 100;
-  int num_repetitions = (argc > 3) ? std::atoi(argv[3]) : 11;
+  int num_rows = 4096;
+  int num_launches = 100;
+  int num_repetitions = 11;
+
+  if(argc == 2 and std::string_view(argv[1]) == "quick")
+  {
+    num_launches = 30;
+    num_repetitions = 3;
+  }
+  else
+  {
+    // up to three positive numbers: rows, launches, repetitions
+    int* parameters[] = {&num_rows, &num_launches, &num_repetitions};
+
+    for(int i = 1; i < argc; ++i)
+    {
+      std::string_view arg(argv[i]);
+      int value = 0;
+      auto [end, error] = std::from_chars(arg.data(), arg.data() + arg.size(), value);
+
+      if(i > 3 or error != std::errc() or end != arg.data() + arg.size() or value <= 0)
+      {
+        std::cerr << "Unrecognized argument \"" << arg << "\"" << std::endl;
+        return -1;
+      }
+
+      *parameters[i - 1] = value;
+    }
+  }
   constexpr int num_buffer_sets = 4;
 
   float epsilon = 1e-6f;
