@@ -10,6 +10,7 @@
 #include "../../coordinates/element.hpp"
 #include "../../coordinates/coordinate_cast.hpp"
 #include "../../coordinates/split_coordinate_at.hpp"
+#include "../../coordinates/traits/default_coordinate.hpp"
 #include "../../coordinates/traits/rank.hpp"
 #include "../../shapes/shape_size.hpp"
 #include "../../traits/inner_tensor_shape.hpp"
@@ -56,10 +57,11 @@ class slicing_layout : public view_base
       return shape_;
     }
   
+    // the result is a coordinate, which R, the type of a shape, may not be able to hold
     template<congruent<S> C>
-    constexpr R operator[](const C& coord) const
+    constexpr default_coordinate_t<R> operator[](const C& coord) const
     {
-      return coordinate_cast<R>(unslice_coordinate(coord, katana_));
+      return coordinate_cast<default_coordinate_t<R>>(unslice_coordinate(coord, katana_));
     }
 
     constexpr auto size() const

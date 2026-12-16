@@ -9,6 +9,9 @@
 #include <ubu/tensors/views/layouts/identity_layout.hpp>
 #include <ubu/tensors/views/layouts/strided_layout.hpp>
 #include <ubu/tensors/views/slices/slice.hpp>
+#include <ubu/tensors/views/tabulate.hpp>
+#include <ubu/utilities/constant.hpp>
+#include <utility>
 
 namespace ns = ubu;
 
@@ -216,10 +219,33 @@ void test_scalar()
   }
 }
 
+void test_constant_shape()
+{
+  using namespace ubu;
+
+  // slice a matrix whose number of rows is known at compile time, at one of its rows
+  // the matrix has 4 rows and 5 columns, and its element at (row, column) is 10 * row + column
+
+  auto matrix = tabulate(std::pair(constant<4>(), 5), [](std::pair<int,int> coord)
+  {
+    return 10 * coord.first + coord.second;
+  });
+
+  auto s = slice(matrix, std::pair(2, _));
+
+  assert(5 == shape(s));
+
+  for(int j = 0; j < 5; ++j)
+  {
+    assert(20 + j == s[j]);
+  }
+}
+
 void test_slice()
 {
   test1();
   test2();
   test_scalar();
+  test_constant_shape();
 }
 

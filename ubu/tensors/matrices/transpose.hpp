@@ -25,10 +25,11 @@ class transposing_layout : public view_base
 
     transposing_layout(const transposing_layout&) = default;
 
+    // the result is a coordinate, which S, the type of a shape, may not be able to hold
     template<congruent<S> C>
-    constexpr S operator[](C coord) const
+    constexpr congruent<S> auto operator[](C coord) const
     {
-      return S{get<1>(coord), get<0>(coord)};
+      return tuples::reverse(coord);
     }
 
     constexpr S shape() const
