@@ -1,6 +1,7 @@
 #include <cassert>
 #include <span>
 #include <ubu/ubu.hpp>
+#include <utility>
 #include <vector>
 
 void test_trim()
@@ -16,7 +17,7 @@ void test_trim()
 
     auto result = trim(vector, 4);
 
-    static_assert(vector_like<decltype(result)>);
+    static_assert(span_like<decltype(result)>);
 
     assert(4 == shape(result));
 
@@ -87,6 +88,30 @@ void test_trim()
       assert(element_exists(result, coord));
       assert(coord.x + 2 * coord.y == result[coord]);
     }
+  }
+
+  {
+    // test a slice of a trimmed matrix
+
+    std::span vector(numbers.data(), numbers.size());
+
+    // 2 rows and 3 columns
+    auto matrix = reshape(vector, ubu::int2(2,3));
+
+    // 1 row and 2 columns
+    auto result = trim(matrix, ubu::int2(1,2));
+
+    assert(1 == shape(slice(result, std::pair(_, 1))));
+    assert(2 == shape(slice(result, std::pair(0, _))));
+  }
+
+  {
+    // test a constant shape
+
+    std::span vector(numbers.data(), numbers.size());
+
+    static_assert(constant_shaped<decltype(trim(vector, 4_c))>);
+    static_assert(constant_shaped<decltype(trim(slice(reshape(vector, std::pair(3_c, 2)), std::pair(_, 1)), 2_c))>);
   }
 
   {

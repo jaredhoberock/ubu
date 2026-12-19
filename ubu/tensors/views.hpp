@@ -6,6 +6,7 @@
 #include "views/as_rvalue.hpp"
 #include "views/compose.hpp"
 #include "views/composed_view.hpp"
+#include "views/crop.hpp"
 #include "views/decompose.hpp"
 #include "views/domain.hpp"
 #include "views/elements.hpp"

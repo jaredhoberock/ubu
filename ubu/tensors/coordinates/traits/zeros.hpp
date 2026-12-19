@@ -80,6 +80,25 @@ constexpr congruent<C> auto zeros_v = detail::zeros<C>();
 template<coordinate C>
 using zeros_t = decltype(zeros_v<C>);
 
+
+// returns the coordinate congruent with C whose elements are all the constant zero
+template<coordinate C>
+constexpr congruent<C> auto constant_zeros()
+{
+  if constexpr (integral_like<C>)
+  {
+    return constant<0>{};
+  }
+  else
+  {
+    // XXX this assumes that C is default-constructible, as zeros does
+    return tuples::zip_with(std::remove_cvref_t<C>{}, [](auto e)
+    {
+      return constant_zeros<decltype(e)>();
+    });
+  }
+}
+
 } // end ubu
 
 #include "../../../detail/epilogue.hpp"
