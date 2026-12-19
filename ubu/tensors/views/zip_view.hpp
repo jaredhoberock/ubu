@@ -59,6 +59,9 @@ class zip_view : public view_base
       return ubu::size(get<0>(tuple_of_tensors_));
     }
 
+    // XXX TODO: tensor_element_t of a zip_view is this tuple of references, because it is computed from what operator[] returns
+    //           it should be std::tuple<tensor_element_t<T>, tensor_element_t<Ts>...>
+    //           until then, a copy of an element still refers to the zipped tensors, and load(zip(a,b)) reads no element
     template<coordinate_for<T> C>
     constexpr std::tuple<tensor_reference_t<T>, tensor_reference_t<Ts>...> operator[](const C& coord) const
     {
