@@ -24,8 +24,6 @@ template<class T, std::size_t N>
 class inplace_masked_vector
 {
   public:
-    using size_type = bounded<N>;
-
     // construct/copy/destroy
     inplace_masked_vector() = default;
 
@@ -57,7 +55,7 @@ class inplace_masked_vector
     }
 
     // the number of positions which hold an element
-    constexpr size_type element_count() const noexcept
+    constexpr bounded<N> element_count() const noexcept
     {
       return std::popcount(bits_);
     }
