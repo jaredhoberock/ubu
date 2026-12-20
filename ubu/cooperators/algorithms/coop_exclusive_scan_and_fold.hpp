@@ -54,7 +54,7 @@ struct dispatch_coop_exclusive_scan_and_fold
                   has_coop_exclusive_scan_and_fold_with_init_free_function<S&&,I&&,T&&,F&&>)
   constexpr tuples::pair_like auto operator()(S&& self, I&& init, T&& value, F&& op) const
   {
-    return coop_exclusive_scan_and_fold(std::forward<S>(self), std::forward<I>(value), std::forward<T>(value), std::forward<F>(op));
+    return coop_exclusive_scan_and_fold(std::forward<S>(self), std::forward<I>(init), std::forward<T>(value), std::forward<F>(op));
   }
 
   template<cooperator S, class T, std::invocable<T,T> F>
