@@ -321,7 +321,11 @@ class inplace_vector
     }
 
   private:
-    std::aligned_storage_t<sizeof(T), alignof(T)> data_[N];
+    // the storage begins as zeros
+    // otherwise, a position which holds no element holds whatever the storage held before,
+    // and because a copy of the vector copies every position, a GPU thread which loads a vector in a loop
+    // was measured to keep those leftovers in registers from one iteration to the next
+    std::aligned_storage_t<sizeof(T), alignof(T)> data_[N] = {};
 
     // the size is kept in 32 bits because a GPU thread keeps a std::size_t in two registers
     static_assert(N <= 0xFFFFFFFF);
