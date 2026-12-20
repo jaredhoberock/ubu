@@ -11,6 +11,7 @@
 #include "fancy_span.hpp"
 #include "vector_like.hpp"
 #include <concepts>
+#include <cstdint>
 #include <iterator>
 #include <memory>
 #include <new>
@@ -150,7 +151,7 @@ class inplace_vector
 
     constexpr size_type size() const noexcept
     {
-      return size_;
+      return size_type(size_);
     }
 
     static constexpr constant<N> max_size() noexcept
@@ -321,7 +322,10 @@ class inplace_vector
 
   private:
     std::aligned_storage_t<sizeof(T), alignof(T)> data_[N];
-    size_type size_ = 0;
+
+    // the size is kept in 32 bits because a GPU thread keeps a std::size_t in two registers
+    static_assert(N <= 0xFFFFFFFF);
+    std::uint32_t size_ = 0;
 };
 
 template<vector_like V>

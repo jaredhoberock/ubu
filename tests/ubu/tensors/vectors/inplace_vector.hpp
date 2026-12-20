@@ -1,5 +1,6 @@
 #include <array>
 #include <cassert>
+#include <cstdint>
 #include <span>
 #include <type_traits>
 #include <ubu/tensors/vectors/inplace_vector.hpp>
@@ -12,6 +13,9 @@ void test_inplace_vector()
   static_assert(std::is_trivially_copy_constructible_v<inplace_vector<int,10>>);
   static_assert(std::is_trivially_move_constructible_v<inplace_vector<int,10>>);
   static_assert(std::is_trivially_destructible_v<inplace_vector<int,10>>);
+
+  // the size is kept in 32 bits
+  static_assert(sizeof(inplace_vector<int,10>) == 10 * sizeof(int) + sizeof(std::uint32_t));
 
   {
     // test default construction
