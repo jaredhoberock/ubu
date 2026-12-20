@@ -1,0 +1,170 @@
+#include <array>
+#include <cassert>
+#include <concepts>
+#include <span>
+#include <type_traits>
+#include <ubu/ubu.hpp>
+
+void test_inplace_masked_vector()
+{
+  using namespace ubu;
+
+  static_assert(std::is_trivially_copy_constructible_v<inplace_masked_vector<int,10>>);
+  static_assert(std::is_trivially_destructible_v<inplace_masked_vector<int,10>>);
+  static_assert(vector_like<inplace_masked_vector<int,10>>);
+
+  {
+    // test default construction
+
+    inplace_masked_vector<int,4> vec;
+
+    assert(4 == shape(vec));
+    assert(0 == vec.element_count());
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(not element_exists(vec, i));
+    }
+  }
+
+  {
+    // test construction from elements and flags
+    // the result has a hole before its first element and a hole between its elements
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,4> truths = {false, true, false, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    static_assert(std::same_as<inplace_masked_vector<int,4>, decltype(vec)>);
+
+    assert(4 == shape(vec));
+    assert(2 == vec.element_count());
+
+    assert(not element_exists(vec, 0));
+    assert(element_exists(vec, 1));
+    assert(not element_exists(vec, 2));
+    assert(element_exists(vec, 3));
+
+    assert(13 == vec[1]);
+    assert(66 == vec[3]);
+  }
+
+  {
+    // test construction from elements whose last elements do not exist
+    // a flag without an element does not make an element
+
+    std::array<int,2> numbers = {7, 13};
+    std::array<bool,4> truths = {true, true, true, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    assert(2 == vec.element_count());
+
+    assert(element_exists(vec, 0));
+    assert(element_exists(vec, 1));
+    assert(not element_exists(vec, 2));
+    assert(not element_exists(vec, 3));
+
+    assert(7 == vec[0]);
+    assert(13 == vec[1]);
+  }
+
+  {
+    // test construction from flags whose last elements do not exist
+    // an element without a flag is not kept
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,2> truths = {false, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    assert(1 == vec.element_count());
+
+    assert(not element_exists(vec, 0));
+    assert(element_exists(vec, 1));
+    assert(not element_exists(vec, 2));
+    assert(not element_exists(vec, 3));
+
+    assert(13 == vec[1]);
+  }
+
+  {
+    // test construction from loaded elements and loaded flags
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+
+    inplace_masked_vector vec(load(numbers), load(transform(numbers, [](int x)
+    {
+      return x % 2 == 0;
+    })));
+
+    static_assert(std::same_as<inplace_masked_vector<int,4>, decltype(vec)>);
+
+    assert(2 == vec.element_count());
+
+    assert(not element_exists(vec, 0));
+    assert(not element_exists(vec, 1));
+    assert(element_exists(vec, 2));
+    assert(element_exists(vec, 3));
+
+    assert(42 == vec[2]);
+    assert(66 == vec[3]);
+  }
+
+  {
+    // test copy construction and copy assignment
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,4> truths = {false, true, false, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    inplace_masked_vector copy = vec;
+
+    assert(2 == copy.element_count());
+    assert(not element_exists(copy, 0));
+    assert(13 == copy[1]);
+    assert(not element_exists(copy, 2));
+    assert(66 == copy[3]);
+
+    inplace_masked_vector<int,4> assigned;
+    assigned = vec;
+
+    assert(2 == assigned.element_count());
+    assert(not element_exists(assigned, 0));
+    assert(13 == assigned[1]);
+    assert(not element_exists(assigned, 2));
+    assert(66 == assigned[3]);
+  }
+
+  {
+    // test assignment to an element
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,4> truths = {false, true, false, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    vec[3] = 5;
+
+    assert(2 == vec.element_count());
+    assert(13 == vec[1]);
+    assert(5 == vec[3]);
+  }
+}

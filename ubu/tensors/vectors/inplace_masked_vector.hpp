@@ -1,0 +1,109 @@
+#pragma once
+
+#include "../../detail/prologue.hpp"
+
+#include "../../utilities/constant.hpp"
+#include "../../utilities/integrals/bounded.hpp"
+#include "inplace_vector.hpp"
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <new>
+#include <type_traits>
+
+namespace ubu
+{
+
+// an inplace_masked_vector holds up to N elements, each at its own position i < N
+// unlike inplace_vector, its elements need not come first: holes may come before or between them
+// a word of bits records which positions hold an element, and a position without an element is uninitialized
+// because its elements need not come first, it has no size, begin, end, front, back, or empty
+template<class T, std::size_t N>
+  requires (N <= 64 and std::is_trivially_copy_constructible_v<T> and std::is_trivially_destructible_v<T>)
+class inplace_masked_vector
+{
+  public:
+    using size_type = bounded<N>;
+
+    // construct/copy/destroy
+    inplace_masked_vector() = default;
+
+    // the element at position i is elements[i] when elements and flags both have an element at i and flags[i] is true
+    [[gnu::always_inline]] constexpr inplace_masked_vector(const inplace_vector<T,N>& elements, const inplace_vector<bool,N>& flags)
+    {
+      // copy every position of elements' storage, whether or not the position holds an element
+      // in a kernel, this takes fewer instructions than copying each element which exists
+      std::memcpy(data_, elements.data(), sizeof(data_));
+
+      #pragma unroll
+      for(int i = 0; i < capacity(); ++i)
+      {
+        if(i < elements.size() and i < flags.size() and flags[i])
+        {
+          bits_ |= bitset_type(1) << i;
+        }
+      }
+    }
+
+    inplace_masked_vector(const inplace_masked_vector&) = default;
+
+    inplace_masked_vector& operator=(const inplace_masked_vector&) = default;
+
+    // size/capacity
+    static constexpr constant<N> capacity() noexcept
+    {
+      return {};
+    }
+
+    // the number of positions which hold an element
+    constexpr size_type element_count() const noexcept
+    {
+      return std::popcount(bits_);
+    }
+
+    // element access
+    // precondition: element_exists(n)
+    constexpr T& operator[](int n)
+    {
+      return data()[n];
+    }
+
+    // precondition: element_exists(n)
+    constexpr const T& operator[](int n) const
+    {
+      return data()[n];
+    }
+
+    // tensor-like extensions
+    static constexpr constant<N> shape() noexcept
+    {
+      return capacity();
+    }
+
+    // precondition: 0 <= i < N
+    constexpr bool element_exists(int i) const noexcept
+    {
+      return (bits_ >> i) & 1;
+    }
+
+  private:
+    using bitset_type = std::conditional_t<N <= 32, std::uint32_t, std::uint64_t>;
+
+    constexpr T* data()
+    {
+      return std::launder(reinterpret_cast<T*>(data_));
+    }
+
+    constexpr const T* data() const
+    {
+      return std::launder(reinterpret_cast<const T*>(data_));
+    }
+
+    std::aligned_storage_t<sizeof(T), alignof(T)> data_[N];
+    bitset_type bits_ = 0;
+};
+
+} // end ubu
+
+#include "../../detail/epilogue.hpp"
