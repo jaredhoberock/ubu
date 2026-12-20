@@ -167,4 +167,80 @@ void test_inplace_masked_vector()
     assert(13 == vec[1]);
     assert(5 == vec[3]);
   }
+
+  {
+    // test store
+    // the elements are stored without the hole before them and the hole between them
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,4> truths = {false, true, false, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    vec.store(std::span(destination));
+
+    assert(13 == destination[0]);
+    assert(66 == destination[1]);
+    assert(-1 == destination[2]);
+    assert(-1 == destination[3]);
+  }
+
+  {
+    // test store of a vector without elements
+
+    inplace_masked_vector<int,4> vec;
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    vec.store(std::span(destination));
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(-1 == destination[i]);
+    }
+  }
+
+  {
+    // test store of a vector without holes
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,4> truths = {true, true, true, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    vec.store(std::span(destination));
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(numbers[i] == destination[i]);
+    }
+  }
+
+  {
+    // test store to a destination with fewer positions than the vector has elements
+    // the elements without a position in the destination are not stored
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,4> truths = {true, false, true, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    vec.store(std::span<int>(destination.data(), 2));
+
+    assert(7 == destination[0]);
+    assert(42 == destination[1]);
+    assert(-1 == destination[2]);
+    assert(-1 == destination[3]);
+  }
 }

@@ -4,8 +4,12 @@
 
 #include "../../utilities/constant.hpp"
 #include "../../utilities/integrals/bounded.hpp"
+#include "../element_exists.hpp"
+#include "../traits/tensor_element.hpp"
 #include "inplace_vector.hpp"
+#include "vector_like.hpp"
 #include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -83,6 +87,31 @@ class inplace_masked_vector
     constexpr bool element_exists(int i) const noexcept
     {
       return (bits_ >> i) & 1;
+    }
+
+    // stores the elements, in the order of their positions, at the first positions of dst
+    // the holes before and between the elements are not stored: the n-th element is stored at dst[n]
+    // an element whose position in dst does not exist is not stored
+    template<vector_like V>
+      requires std::convertible_to<T,ubu::tensor_element_t<V>>
+    constexpr void store(V dst) const
+    {
+      // the number of elements before position i
+      int n = 0;
+
+      #pragma unroll
+      for(int i = 0; i < capacity(); ++i)
+      {
+        if(element_exists(i))
+        {
+          if(ubu::element_exists(dst, n))
+          {
+            dst[n] = (*this)[i];
+          }
+
+          ++n;
+        }
+      }
     }
 
   private:
