@@ -1,4 +1,6 @@
 #include <cassert>
+#include <concepts>
+#include <cstdint>
 #include <span>
 #include <ubu/ubu.hpp>
 #include <utility>
@@ -243,6 +245,20 @@ void test_crop()
 
     assert(6 == result[0]);
     assert(7 == result[1]);
+  }
+
+  {
+    // test that the window of a span counts its elements with an integer of the shape's kind
+
+    std::span vector(numbers.data(), numbers.size());
+
+    auto result = crop(vector, std::uint32_t(2), std::uint32_t(3));
+
+    static_assert(std::same_as<std::uint32_t, decltype(result.size())>);
+
+    assert(3 == result.size());
+    assert(2 == result[0]);
+    assert(4 == result[2]);
   }
 
   {

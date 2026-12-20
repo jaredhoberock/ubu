@@ -34,7 +34,9 @@ constexpr view auto crop(T&& tensor, const O& origin, const S& shape)
     // a window which begins past the span's last element has none
     auto size = to_integral(tensor.size());
     auto first = smaller(to_integral(origin), size);
-    auto count = smaller(to_integral(shape), size - first);
+
+    // the number of elements is no greater than shape, so it is an integer of shape's kind
+    to_integral_t<S> count = smaller(to_integral(shape), size - first);
 
     // the number of elements is no greater than the window's shape or the span's
     // a window of constant shape keeps its shape, and its size is the number of its elements
