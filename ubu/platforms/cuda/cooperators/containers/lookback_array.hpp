@@ -2,6 +2,7 @@
 
 #include "../../../../detail/prologue.hpp"
 
+#include "../../../../cooperators/algorithms/coop_fill.hpp"
 #include "../../../../cooperators/basic_cooperator.hpp"
 #include "../../../../cooperators/concepts/cooperator.hpp"
 #include "../../../../cooperators/concepts/semicooperator.hpp"
@@ -16,6 +17,7 @@
 #include "../../../../detail/atomic.hpp"
 #include "../../../../places/memory/views/empty_buffer.hpp"
 #include "../../../../tensors/coordinates/traits/default_coordinate.hpp"
+#include "../../../../tensors/vectors/fancy_span.hpp"
 #include "../../../../utilities/integrals/integral_like.hpp"
 #include "../../../../utilities/maybe_add.hpp"
 #include "../warps/coop_find_last.hpp"
@@ -51,7 +53,14 @@ class lookback_storage
         sums_{reinterpret_cast<T*>(coop_alloca(self_, sizeof(T) * size))},
         cumulative_sums_{reinterpret_cast<T*>(coop_alloca(self_, sizeof(T) * size))},
         statuses_{reinterpret_cast<status_t*>(coop_alloca(self_, sizeof(status_t) * size))}
-    {}
+    {
+      // when C can synchronize, the threads of self mark every index unavailable, and a barrier of self follows
+      // XXX when C cannot synchronize, the storage relies on its statuses being zero
+      if constexpr(cooperator<C>)
+      {
+        coop_fill(self_, fancy_span(statuses_, size_), unavailable);
+      }
+    }
 
     // XXX consider eliminating this destructor if C is not a cooperator
     //     i.e., can't synchronize
@@ -159,7 +168,14 @@ class lookback_storage<T,C,Z>
         size_{size},
         carry_in_{carry_in},
         data_{reinterpret_cast<value_and_status*>(coop_alloca(self_, dynamic_size_in_bytes(size)))}
-    {}
+    {
+      // when C can synchronize, the threads of self mark every index unavailable, and a barrier of self follows
+      // XXX when C cannot synchronize, the storage relies on its data being zero
+      if constexpr(cooperator<C>)
+      {
+        coop_fill(self_, fancy_span(data_, size_), value_and_status{{}, unavailable});
+      }
+    }
 
     constexpr ~lookback_storage()
     {
@@ -255,6 +271,13 @@ class lookback_array
       return lookback_storage<T,C,Z>::dynamic_size_in_bytes(size);
     }
 
+    // allocates the array from the workspace of self, with no sum stored at any index
+    //
+    // when C can synchronize, the threads of self cooperate to mark every index, and a barrier of self follows
+    // the array may be allocated from memory which the kernel has used before
+    //
+    // XXX when C cannot synchronize, no thread could know when every index had been marked
+    //     precondition: the bytes the array allocates are zero, as the workspace of a kernel is when the kernel begins
     constexpr lookback_array(C& self, Z size, std::optional<T> carry_in = std::nullopt)
       : storage_{self, size, carry_in}
     {}
