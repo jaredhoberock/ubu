@@ -1,45 +1,69 @@
 #pragma once
 
-#include "maybe_add.hpp"
-#include <atomic>
-#include <ubu/ubu.hpp>
-#include <ubu/detail/atomic.hpp>
+#include "../../../../detail/prologue.hpp"
+
+#include "../../../../cooperators/basic_cooperator.hpp"
+#include "../../../../cooperators/concepts/cooperator.hpp"
+#include "../../../../cooperators/concepts/semicooperator.hpp"
+#include "../../../../cooperators/primitives/coop_alloca.hpp"
+#include "../../../../cooperators/primitives/coop_dealloca.hpp"
+#include "../../../../cooperators/primitives/id.hpp"
+#include "../../../../cooperators/primitives/is_leader.hpp"
+#include "../../../../cooperators/primitives/size.hpp"
+#include "../../../../cooperators/primitives/synchronize.hpp"
+#include "../../../../cooperators/primitives/synchronize_and_any.hpp"
+#include "../../../../cooperators/traits/cooperator_size.hpp"
+#include "../../../../detail/atomic.hpp"
+#include "../../../../places/memory/views/empty_buffer.hpp"
+#include "../../../../tensors/coordinates/traits/default_coordinate.hpp"
+#include "../../../../utilities/integrals/integral_like.hpp"
+#include "../../../../utilities/maybe_add.hpp"
+#include "../warps/coop_find_last.hpp"
+#include "../warps/coop_reduce_last_span.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <type_traits>
+#include <utility>
+
+namespace ubu::cuda
+{
 
 // lookback_array implements the decoupled look-back algorithm described here:
 // https://research.nvidia.com/publication/2016-03_single-pass-parallel-prefix-scan-decoupled-look-back
 
 // lookback_storage is separate from lookback_array to accomodate an important storage optimization
-template<class T, ubu::semicooperator C, ubu::integral_like Z = ubu::default_coordinate_t<ubu::cooperator_size_t<C>>>
+template<class T, semicooperator C, integral_like Z = default_coordinate_t<cooperator_size_t<C>>>
 class lookback_storage
 {
   public:
-    constexpr static ubu::integral_like auto dynamic_size_in_bytes(Z size)
+    constexpr static integral_like auto dynamic_size_in_bytes(Z size)
     {
-      return ubu::dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * size) +
-             ubu::dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * size) +
-             ubu::dynamic_size_in_bytes_of_coop_alloca(sizeof(status_t) * size);
+      return dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * size) +
+             dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * size) +
+             dynamic_size_in_bytes_of_coop_alloca(sizeof(status_t) * size);
     }
 
     constexpr lookback_storage(C& self, Z size, std::optional<T> carry_in = std::nullopt)
       : self_{self},
         size_{size},
         carry_in_{carry_in},
-        sums_{reinterpret_cast<T*>(ubu::coop_alloca(self_, sizeof(T) * size))},
-        cumulative_sums_{reinterpret_cast<T*>(ubu::coop_alloca(self_, sizeof(T) * size))},
-        statuses_{reinterpret_cast<T*>(ubu::coop_alloca(self_, sizeof(status_t) * size))}
+        sums_{reinterpret_cast<T*>(coop_alloca(self_, sizeof(T) * size))},
+        cumulative_sums_{reinterpret_cast<T*>(coop_alloca(self_, sizeof(T) * size))},
+        statuses_{reinterpret_cast<status_t*>(coop_alloca(self_, sizeof(status_t) * size))}
     {}
 
     // XXX consider eliminating this destructor if C is not a cooperator
     //     i.e., can't synchronize
     constexpr ~lookback_storage()
     {
-      ubu::coop_dealloca(self_, sizeof(status_t) * size_);
-      ubu::coop_dealloca(self_, sizeof(T) * size_);
-      ubu::coop_dealloca(self_, sizeof(T) * size_);
+      coop_dealloca(self_, sizeof(status_t) * size_);
+      coop_dealloca(self_, sizeof(T) * size_);
+      coop_dealloca(self_, sizeof(T) * size_);
     }
 
     // precondition: 0 <= idx and idx < size
-    template<ubu::integral_like I>
+    template<integral_like I>
     constexpr void store_sum(I idx, const T& value)
     {
       sums_[idx] = value;
@@ -47,7 +71,7 @@ class lookback_storage
     }
 
     // precondition: 0 <= idx and idx < size
-    template<ubu::integral_like I>
+    template<integral_like I>
     constexpr void store_cumulative_sum(I idx, const T& value)
     {
       cumulative_sums_[idx] = value;
@@ -58,18 +82,16 @@ class lookback_storage
     // when idx is < -1, (std::nullopt, cumulative_sum_available) is returned
     // when idx is == -1, (carry_in, cumulative_sum_available) is returned
     // otherwise, (value, status) is returned
-    template<ubu::cooperator S, ubu::integral_like I>
+    template<cooperator S, integral_like I>
     constexpr std::pair<std::optional<T>,bool> coop_wait_and_load(S self, I idx) const
     {
-      using namespace ubu;
-
       status_t status = unavailable;
       do
       {
         // XXX delay here
 
         status = idx >= 0 ?
-          detail::load_acquire(statuses_ + idx) :
+          ubu::detail::load_acquire(statuses_ + idx) :
           cumulative_sum_available
         ;
       }
@@ -113,30 +135,30 @@ class lookback_storage
 
 
 // optimization for where T is trivial and value_and_status can fit into a word
-template<class T, ubu::semicooperator C, ubu::integral_like Z>
+template<class T, semicooperator C, integral_like Z>
   requires (std::is_trivial_v<T> and (sizeof(T) + sizeof(int) <= sizeof(std::uint64_t)))
 class lookback_storage<T,C,Z>
 {
   public:
-    constexpr static ubu::integral_like auto dynamic_size_in_bytes(Z size)
+    constexpr static integral_like auto dynamic_size_in_bytes(Z size)
     {
-      return ubu::dynamic_size_in_bytes_of_coop_alloca(size * sizeof(value_and_status));
+      return dynamic_size_in_bytes_of_coop_alloca(size * sizeof(value_and_status));
     }
 
     constexpr lookback_storage(C& self, Z size, std::optional<T> carry_in = std::nullopt)
       : self_{self},
         size_{size},
         carry_in_{carry_in},
-        data_{reinterpret_cast<value_and_status*>(ubu::coop_alloca(self_, dynamic_size_in_bytes(size)))}
+        data_{reinterpret_cast<value_and_status*>(coop_alloca(self_, dynamic_size_in_bytes(size)))}
     {}
 
     constexpr ~lookback_storage()
     {
-      ubu::coop_dealloca(self_, dynamic_size_in_bytes(size_));
+      coop_dealloca(self_, dynamic_size_in_bytes(size_));
     }
 
     // precondition: 0 <= idx and idx < size()
-    template<ubu::integral_like I>
+    template<integral_like I>
     constexpr void store_sum(I idx, const T& value)
     {
       value_and_status store_me{value, sum_available};
@@ -144,7 +166,7 @@ class lookback_storage<T,C,Z>
     }
 
     // precondition: 0 <= idx and idx < size()
-    template<ubu::integral_like I>
+    template<integral_like I>
     constexpr void store_cumulative_sum(I idx, const T& value)
     {
       value_and_status store_me{value, cumulative_sum_available};
@@ -156,11 +178,9 @@ class lookback_storage<T,C,Z>
     // when idx is == -1, (carry_in, cumulative_sum_available) is returned
     // otherwise, (value, status) is returned
     // XXX should require that S be some subgroup of C
-    template<ubu::cooperator S, ubu::integral_like I>
+    template<cooperator S, integral_like I>
     constexpr std::pair<std::optional<T>,bool> coop_wait_and_load(S self, I idx) const
     {
-      using namespace ubu;
-
       value_and_status result = checked_load(idx);
 
       while(synchronize_and_any(self, result.status == unavailable))
@@ -191,7 +211,7 @@ class lookback_storage<T,C,Z>
     // precondition: idx < size()
     // when idx is < 0, (T{}, cumulative_sum_available) is returned
     // otherwise, (value, status) is returned
-    template<ubu::integral_like I>
+    template<integral_like I>
     constexpr value_and_status checked_load(I idx) const
     {
       return idx >= 0 ?
@@ -208,11 +228,11 @@ class lookback_storage<T,C,Z>
 
 
 // XXX we need to require that C have a buffer
-template<class T, ubu::semicooperator C, ubu::integral_like Z = ubu::default_coordinate_t<ubu::cooperator_size_t<C>>>
+template<class T, semicooperator C, integral_like Z = default_coordinate_t<cooperator_size_t<C>>>
 class lookback_array
 {
   public:
-    constexpr static ubu::integral_like auto dynamic_size_in_bytes(Z size)
+    constexpr static integral_like auto dynamic_size_in_bytes(Z size)
     {
       return lookback_storage<T,C,Z>::dynamic_size_in_bytes(size);
     }
@@ -225,11 +245,9 @@ class lookback_array
     // precondition: The value of idx is uniform across the group of threads
     // The carry-in corresponding to idx is returned to thread 0, all other threads receive std::nullopt
     // XXX should require that S be some subgroup of C
-    template<ubu::cooperator S, ubu::integral_like I, class Function>
+    template<cooperator S, integral_like I, class Function>
     constexpr std::optional<T> coop_store_sum_and_load_carry_in(S self, I idx, std::optional<T> sum, Function op)
     {
-      using namespace ubu;
-
       std::optional<T> carry_in;
 
       // first, store our idx's sum
@@ -276,7 +294,7 @@ class lookback_array
     lookback_storage<T,C,Z> storage_;
 };
 
-template<ubu::semicooperator C, ubu::integral_like Z, class T>
+template<semicooperator C, integral_like Z, class T>
 lookback_array(C,Z,T) -> lookback_array<T,C,Z>;
 
 
@@ -287,7 +305,11 @@ lookback_array(C,Z,T) -> lookback_array<T,C,Z>;
 template<class T, class Z>
 constexpr std::size_t dynamic_size_in_bytes_of_lookback_array(Z size)
 {
-  using C = ubu::basic_cooperator<ubu::empty_buffer, int>;
+  using C = basic_cooperator<empty_buffer, int>;
   return lookback_array<T,C,Z>::dynamic_size_in_bytes(size);
 }
+
+} // end ubu::cuda
+
+#include "../../../../detail/epilogue.hpp"
 

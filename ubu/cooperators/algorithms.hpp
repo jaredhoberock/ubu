@@ -16,6 +16,7 @@
 #include "algorithms/coop_store_cyclic.hpp"
 #include "algorithms/coop_store_ragged_columns.hpp"
 #include "algorithms/coop_transform.hpp"
+#include "algorithms/invoke_in_subgroup_and_broadcast.hpp"
 
 #include "../detail/epilogue.hpp"
 

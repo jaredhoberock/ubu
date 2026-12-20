@@ -5,6 +5,7 @@
 #include "../../detail/reflection.hpp"
 #include "../../places/memory/views/basic_buffer.hpp"
 #include "cooperators/blocks.hpp"
+#include "cooperators/containers.hpp"
 #include "cooperators/grids.hpp"
 #include "cooperators/warps.hpp"
 #include "cooperators/detail/sync_grid.hpp"

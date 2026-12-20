@@ -1,6 +1,4 @@
 // circle --verbose -O3 -std=c++20 -I../../.. -sm_80 inclusive_scan_after.cpp -lcudart -lfmt -o inclusive_scan_after
-#include "lookback_array.hpp"
-#include "maybe_add.hpp"
 #include "measure_bandwidth_of_invocation.hpp"
 #include "validate.hpp"
 #include <atomic>
@@ -62,22 +60,6 @@ constexpr ubu::layout_of_rank<3> auto layout_for_scan(std::size_t n)
   return strided_layout(shape);
 }
 
-template<ubu::hierarchical_cooperator C, ubu::integral_like S, ubu::integral_like B, std::invocable<ubu::child_cooperator_t<C>> F>
-constexpr std::invoke_result_t<F, ubu::child_cooperator_t<C>> invoke_in_subgroup_and_broadcast(C self, S which_subgroup, B broadcaster, F f)
-{
-  using namespace ubu;
-
-  auto [subgroup, subgroup_id] = subgroup_and_id(self);
-
-  std::invoke_result_t<F, ubu::child_cooperator_t<C>> result{};
-  if(subgroup_id == which_subgroup)
-  {
-    result = f(subgroup);
-  }
-
-  return broadcast(self, broadcaster, result);
-}
-
 template<ubu::sized_vector_like I, ubu::sized_vector_like R, class BinaryFunction>
 ubu::cuda::event inclusive_scan_after(ubu::cuda::device_executor gpu, ubu::cuda::device_allocator<std::byte> alloc, const ubu::cuda::event& before, I input, R result, ubu::tensor_element_t<I> init, BinaryFunction op)
 {
@@ -94,7 +76,7 @@ ubu::cuda::event inclusive_scan_after(ubu::cuda::device_executor gpu, ubu::cuda:
   auto tile_size = max_num_elements_per_thread * block_size;
 
   std::pair shape(block_size, num_blocks);
-  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * tile_size), dynamic_size_in_bytes_of_lookback_array<T>(num_blocks));
+  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * tile_size), cuda::dynamic_size_in_bytes_of_lookback_array<T>(num_blocks));
 
   // circle build 208 -sm_80: 59 registers
   // 399.384 GB/s ~ 91% peak bandwidth on RTX 3070
@@ -107,7 +89,7 @@ ubu::cuda::event inclusive_scan_after(ubu::cuda::device_executor gpu, ubu::cuda:
     basic_cooperator grid(coord, shape, workspace);
 
     // this array implements the Merrill-Garland 2016 "decoupled lookback" algorithm
-    lookback_array tile_sums(grid, num_blocks, init);
+    cuda::lookback_array tile_sums(grid, num_blocks, init);
 
     auto [block, block_idx] = subgroup_and_id(grid);
 
