@@ -55,8 +55,7 @@ void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_b
   {
     basic_cooperator block(coord.x, shape.x, get_local_workspace(ws));
 
-    inplace_vector thread_values = coop_load_columns(block, input_view);
-    inplace_masked_vector this_column(thread_values, load(transform(thread_values, is_odd)));
+    inplace_masked_vector this_column = coop_load_columns(block, input_view).keep_if(is_odd);
 
     int this_column_size = this_column.element_count();
     auto [carry_in, sum] = coop_exclusive_scan_and_fold(block, std::optional(this_column_size), std::plus());

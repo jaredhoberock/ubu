@@ -15,6 +15,7 @@
 #include <cstring>
 #include <new>
 #include <type_traits>
+#include <utility>
 
 namespace ubu
 {
@@ -42,6 +43,28 @@ class inplace_masked_vector
       for(int i = 0; i < capacity(); ++i)
       {
         if(i < elements.size() and i < flags.size() and flags[i])
+        {
+          bits_ |= bitset_type(1) << i;
+        }
+      }
+    }
+
+    // consumes elements
+    // the element at position i is elements[i] when elements has an element at i which satisfies pred
+    template<class P>
+      requires std::predicate<const P&, const T&>
+    [[gnu::always_inline]] constexpr inplace_masked_vector(inplace_vector<T,N>&& elements, const P& pred)
+    {
+      // copy every position of elements' storage, whether or not the position holds an element
+      std::memcpy(data_, elements.data(), sizeof(data_));
+
+      // test each element where this vector holds it
+      // testing it where elements holds it would keep elements' storage beside this vector's:
+      // in a kernel, the elements would be held twice
+      #pragma unroll
+      for(int i = 0; i < capacity(); ++i)
+      {
+        if(i < elements.size() and pred(std::as_const(*this)[i]))
         {
           bits_ |= bitset_type(1) << i;
         }

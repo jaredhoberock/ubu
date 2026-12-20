@@ -4,6 +4,13 @@
 #include <span>
 #include <type_traits>
 #include <ubu/ubu.hpp>
+#include <utility>
+
+template<class V, class P>
+concept has_keep_if = requires(V vec, P pred)
+{
+  std::forward<V>(vec).keep_if(pred);
+};
 
 void test_inplace_masked_vector()
 {
@@ -242,5 +249,113 @@ void test_inplace_masked_vector()
     assert(42 == destination[1]);
     assert(-1 == destination[2]);
     assert(-1 == destination[3]);
+  }
+
+  // only an inplace_vector which is going away may be consumed by keep_if
+  static_assert(has_keep_if<inplace_vector<int,4>&&, bool (*)(int)>);
+  static_assert(not has_keep_if<inplace_vector<int,4>&, bool (*)(int)>);
+  static_assert(not has_keep_if<const inplace_vector<int,4>&, bool (*)(int)>);
+
+  {
+    // test inplace_vector::keep_if
+    // the result has a hole before its first element and a hole between its elements
+
+    std::array<int,4> numbers = {8, 13, 42, 67};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+
+    inplace_masked_vector vec = std::move(elements).keep_if([](int x)
+    {
+      return x % 2 == 1;
+    });
+
+    static_assert(std::same_as<inplace_masked_vector<int,4>, decltype(vec)>);
+
+    assert(4 == shape(vec));
+    assert(2 == vec.element_count());
+
+    assert(not element_exists(vec, 0));
+    assert(element_exists(vec, 1));
+    assert(not element_exists(vec, 2));
+    assert(element_exists(vec, 3));
+
+    assert(13 == vec[1]);
+    assert(67 == vec[3]);
+  }
+
+  {
+    // test inplace_vector::keep_if of a vector whose last elements do not exist
+    // a position without an element does not get one, whatever the predicate returns
+
+    std::array<int,2> numbers = {7, 13};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+
+    inplace_masked_vector vec = std::move(elements).keep_if([](int)
+    {
+      return true;
+    });
+
+    assert(2 == vec.element_count());
+
+    assert(element_exists(vec, 0));
+    assert(element_exists(vec, 1));
+    assert(not element_exists(vec, 2));
+    assert(not element_exists(vec, 3));
+
+    assert(7 == vec[0]);
+    assert(13 == vec[1]);
+  }
+
+  {
+    // test inplace_vector::keep_if when no element satisfies the predicate
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+
+    inplace_masked_vector vec = std::move(elements).keep_if([](int x)
+    {
+      return x < 0;
+    });
+
+    assert(0 == vec.element_count());
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(not element_exists(vec, i));
+    }
+  }
+
+  {
+    // test inplace_vector::keep_if when every element satisfies the predicate
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+
+    inplace_masked_vector vec = std::move(elements).keep_if([](int x)
+    {
+      return x > 0;
+    });
+
+    assert(4 == vec.element_count());
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(element_exists(vec, i));
+      assert(numbers[i] == vec[i]);
+    }
+  }
+
+  {
+    // test inplace_vector::keep_if of a vector without elements
+
+    inplace_masked_vector vec = inplace_vector<int,4>().keep_if([](int)
+    {
+      return true;
+    });
+
+    assert(0 == vec.element_count());
   }
 }

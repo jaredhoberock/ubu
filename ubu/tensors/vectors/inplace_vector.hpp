@@ -25,6 +25,11 @@ struct from_vector_like_t {};
 
 constexpr inline from_vector_like_t from_vector_like;
 
+// inplace_masked_vector is defined in inplace_masked_vector.hpp
+template<class T, std::size_t N>
+  requires (N <= 64 and std::is_trivially_copy_constructible_v<T> and std::is_trivially_destructible_v<T>)
+class inplace_masked_vector;
+
 template<class T, std::size_t N>
 class inplace_vector
 {
@@ -280,6 +285,20 @@ class inplace_vector
           dst[i] = (*this)[i];
         }
       }
+    }
+
+    // consumes this vector and returns an inplace_masked_vector<T,N> of its elements which satisfy pred
+    // each element is at the position it had, and the position of an element which does not satisfy pred is a hole
+    //
+    // only a vector which is going away may be consumed, as in std::move(vec).keep_if(pred)
+    // the result takes this vector's elements, so in a kernel they are held once
+    //
+    // the return type is deduced because inplace_masked_vector<T,N> does not exist for every T and N
+    template<class P>
+      requires std::predicate<const P&, const T&>
+    [[gnu::always_inline]] constexpr auto keep_if(const P& pred) &&
+    {
+      return inplace_masked_vector<T,N>(std::move(*this), pred);
     }
 
   private:
