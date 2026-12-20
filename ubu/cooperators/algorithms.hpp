@@ -14,6 +14,7 @@
 #include "algorithms/coop_store.hpp"
 #include "algorithms/coop_store_columns.hpp"
 #include "algorithms/coop_store_cyclic.hpp"
+#include "algorithms/coop_store_ragged_columns.hpp"
 #include "algorithms/coop_transform.hpp"
 
 #include "../detail/epilogue.hpp"
