@@ -47,12 +47,8 @@ constexpr void coop_store(C self, const inplace_vector<T,N>& input, D destinatio
   input.store(my_slice);
   synchronize(self);
 
+  // coop_copy returns after every thread has copied its share of the stage
   coop_copy(self, stage.all(), destination);
-
-  // XXX we really shouldn't have to say synchronize here
-  //     what's wrong with uninitialized_coop_array's dtor synchronizing?
-  //     actually the right place to put it would be coop_dealloca
-  synchronize(self);
 }
 
 } // end ubu
