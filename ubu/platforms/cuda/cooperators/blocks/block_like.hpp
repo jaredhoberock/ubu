@@ -4,6 +4,7 @@
 
 #include "../../../../cooperators/concepts/cooperator.hpp"
 #include "../../../../cooperators/traits/cooperator_thread_scope.hpp"
+#include "../../../../detail/reflection/is_device.hpp"
 #include "../../../../places/memory/views/basic_buffer.hpp"
 #include <cstddef>
 #include <span>
