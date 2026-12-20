@@ -9,6 +9,7 @@
 #include "views/crop.hpp"
 #include "views/decompose.hpp"
 #include "views/domain.hpp"
+#include "views/drop.hpp"
 #include "views/elements.hpp"
 #include "views/enumerate.hpp"
 #include "views/enumerate_transform.hpp"
