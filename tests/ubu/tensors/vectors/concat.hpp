@@ -85,7 +85,7 @@ void test_concat()
     std::vector<int> a = {0, 1, 2};
     std::vector<int> b = {3, 4};
 
-    auto result = concat(mask(a, false), b);
+    auto result = concat(hide(a, true), b);
 
     assert(5 == shape(result));
 

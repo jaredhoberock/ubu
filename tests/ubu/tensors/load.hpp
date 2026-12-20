@@ -147,7 +147,7 @@ void test_load()
     std::array<int,4> a = {0, 1, 2, 3};
     std::array<int,4> b = {4, 5, 6, 7};
 
-    auto result = load(concat(a, mask(b, false)));
+    auto result = load(concat(a, hide(b, true)));
 
     static_assert(std::same_as<inplace_vector<int,8>, decltype(result)>);
 
@@ -169,7 +169,7 @@ void test_load()
 
     std::array<int,4> numbers = {0, 1, 2, 3};
 
-    auto result = load(mask(numbers, false));
+    auto result = load(hide(numbers, true));
 
     static_assert(std::same_as<inplace_vector<int,4>, decltype(result)>);
 
@@ -227,7 +227,7 @@ void test_load()
   //  std::array<int,4> a = {0, 1, 2, 3};
   //  std::array<int,4> b = {4, 5, 6, 7};
 
-  //  auto result = load(concat(mask(a, false), b));
+  //  auto result = load(concat(hide(a, true), b));
 
   //  for(int i = 0; i < 4; ++i)
   //  {

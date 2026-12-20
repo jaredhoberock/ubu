@@ -114,7 +114,7 @@ ubu::cuda::event inclusive_scan_after(ubu::cuda::device_executor gpu, ubu::cuda:
     thread_carry_in = maybe_add(tile_carry_in, thread_carry_in, op);
 
     // accumulate the thread's carry-in
-    inplace_transform(mask(thread_values, thread_carry_in.has_value()), [&](auto value)
+    inplace_transform(hide(thread_values, not thread_carry_in), [&](auto value)
     {
       return op(*thread_carry_in, value);
     });

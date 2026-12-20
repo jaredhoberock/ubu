@@ -113,7 +113,7 @@ ubu::cuda::event load_scan_store_tiles_after(ubu::cuda::device_executor gpu, ubu
       std::optional thread_carry_in = coop_exclusive_scan(block, tile_carry_in, thread_values.maybe_back(), op);
 
       // accumulate the thread's carry-in
-      inplace_transform(mask(thread_values, thread_carry_in.has_value()), [&](auto x)
+      inplace_transform(hide(thread_values, not thread_carry_in), [&](auto x)
       {
         return op(*thread_carry_in, x);
       });
