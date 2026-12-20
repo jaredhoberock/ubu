@@ -21,12 +21,14 @@ void test_lookback_array(int num_blocks, std::optional<T> carry_in)
   auto block_size = 64_c;
   int n = block_size * num_blocks;
 
-  // each thread records whether its block received a carry-in, and the carry-in
+  // each thread records whether its block received a carry-in, the carry-in, and its block's cumulative sum
   device_vector<int> has_carry_in(n, -1);
   device_vector<T> carry_ins(n, -1);
+  device_vector<T> cumulative_sums(n, -1);
 
   std::span has_carry_in_view(has_carry_in.data(), has_carry_in.size());
   std::span carry_ins_view(carry_ins.data(), carry_ins.size());
+  std::span cumulative_sums_view(cumulative_sums.data(), cumulative_sums.size());
 
   std::pair shape(block_size, num_blocks);
 
@@ -57,6 +59,12 @@ void test_lookback_array(int num_blocks, std::optional<T> carry_in)
 
     has_carry_in_view[i] = block_carry_in.has_value();
     carry_ins_view[i] = block_carry_in.value_or(T(0));
+
+    // the block's cumulative sum was stored before the call above returned
+    cumulative_sums_view[i] = *sums.load_cumulative_sum(block_idx);
+
+    // the cumulative sum before the first block is the carry-in
+    assert(carry_in == sums.load_cumulative_sum(-1));
   });
 
   wait(after);
@@ -68,12 +76,13 @@ void test_lookback_array(int num_blocks, std::optional<T> carry_in)
 
     bool expected_has_carry_in = carry_in.has_value() or b > 0;
     T expected_carry_in = carry_in.value_or(T(0)) + sum_before;
+    T expected_cumulative_sum = expected_carry_in + T(b + 1);
 
     for(int t = 0; t < block_size; ++t)
     {
       int i = b * block_size + t;
 
-      if(expected_has_carry_in != has_carry_in[i] or expected_carry_in != carry_ins[i])
+      if(expected_has_carry_in != has_carry_in[i] or expected_carry_in != carry_ins[i] or expected_cumulative_sum != cumulative_sums[i])
       {
         std::cerr << "test_lookback_array(" << num_blocks << ", " << (carry_in ? "a carry-in" : "no carry-in") << ") failed at block " << b << ", thread " << t << std::endl;
         assert(false);

@@ -117,6 +117,15 @@ class lookback_storage
       return {result, status == cumulative_sum_available};
     }
 
+    // precondition: -1 <= idx and idx < size, and store_cumulative_sum(idx, ...) happened before this call
+    // when idx is == -1, carry_in is returned
+    // otherwise, the cumulative sum stored at idx is returned
+    template<integral_like I>
+    constexpr std::optional<T> load_cumulative_sum(I idx) const
+    {
+      return idx == -1 ? carry_in_ : std::optional<T>(cumulative_sums_[idx]);
+    }
+
   private:
     enum status_t
     {
@@ -192,6 +201,15 @@ class lookback_storage<T,C,Z>
       std::optional<T> opt = (idx < -1) ? std::nullopt : idx == -1 ? carry_in_ : result.value;
 
       return {opt, result.status == cumulative_sum_available};
+    }
+
+    // precondition: -1 <= idx and idx < size, and store_cumulative_sum(idx, ...) happened before this call
+    // when idx is == -1, carry_in is returned
+    // otherwise, the cumulative sum stored at idx is returned
+    template<integral_like I>
+    constexpr std::optional<T> load_cumulative_sum(I idx) const
+    {
+      return idx == -1 ? carry_in_ : std::optional<T>(checked_load(idx).value);
     }
 
   private:
@@ -288,6 +306,16 @@ class lookback_array
       synchronize(self);
 
       return is_leader(self) ? carry_in : std::nullopt;
+    }
+
+    // returns the cumulative sum of idx: the sum of the carry-in and of the sums stored at 0 through idx
+    // when idx is == -1, the carry-in is returned
+    // precondition: -1 <= idx and idx < size
+    // precondition: the call to coop_store_sum_and_load_carry_in for idx returned before this call
+    template<integral_like I>
+    constexpr std::optional<T> load_cumulative_sum(I idx) const
+    {
+      return storage_.load_cumulative_sum(idx);
     }
 
   private:
