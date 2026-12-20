@@ -115,6 +115,28 @@ void test_trim()
   }
 
   {
+    // test a shape greater than the vector's
+
+    std::span vector(numbers.data(), 3);
+
+    // the window keeps its constant shape, and its size is the number of its elements
+    auto result = trim(vector, 4_c);
+
+    static_assert(constant_shaped<decltype(result)>);
+
+    assert(4 == shape(result));
+    assert(3 == result.size());
+
+    assert(element_exists(result, 2));
+    assert(not element_exists(result, 3));
+
+    assert(2 == result[2]);
+
+    // a window whose shape is not constant has the vector's elements
+    assert(3 == shape(trim(vector, 9)));
+  }
+
+  {
     // test assignment through the view
 
     std::vector<int> copy = numbers;

@@ -139,6 +139,113 @@ void test_crop()
   }
 
   {
+    // test a window which reaches past the last element of a span
+
+    std::span vector(numbers.data(), numbers.size());
+
+    // the window's last two elements are past the span's
+    auto result = crop(vector, 10, 4);
+
+    static_assert(span_like<decltype(result)>);
+
+    assert(2 == shape(result));
+    assert(2 == result.size());
+    assert(10 == result[0]);
+    assert(11 == result[1]);
+
+    // a window which begins at or past the end of the span has no elements
+    assert(0 == crop(vector, 12, 4).size());
+    assert(0 == crop(vector, 20, 4).size());
+  }
+
+  {
+    // test a window of constant shape which reaches past the last element of a span
+
+    std::span vector(numbers.data(), numbers.size());
+
+    auto result = crop(vector, 10, 4_c);
+
+    static_assert(span_like<decltype(result)>);
+    static_assert(constant_shaped<decltype(result)>);
+
+    // the window keeps its shape, and its size is the number of its elements
+    assert(4 == shape(result));
+    assert(2 == result.size());
+
+    assert(element_exists(result, 0));
+    assert(element_exists(result, 1));
+    assert(not element_exists(result, 2));
+    assert(not element_exists(result, 3));
+
+    assert(10 == result[0]);
+    assert(11 == result[1]);
+
+    // a window of constant shape inside the span has every element
+    assert(4 == crop(vector, 8, 4_c).size());
+  }
+
+  {
+    // test a window whose shape is a bounded integer, which reaches past the last element of a span
+
+    std::span vector(numbers.data(), numbers.size());
+
+    auto result = crop(vector, 10, bounded<4>(3));
+
+    // the window has the bound of its shape, and its size is the number of its elements
+    static_assert(span_like<decltype(result)>);
+    static_assert(constant_shaped<decltype(result)>);
+
+    assert(4 == shape(result));
+    assert(2 == result.size());
+
+    assert(10 == result[0]);
+    assert(11 == result[1]);
+    assert(not element_exists(result, 2));
+  }
+
+  {
+    // test a window of a span which has fewer elements than its shape
+
+    // a span of shape 4 which has 3 elements
+    fancy_span<int*, bounded<4>> vector(numbers.data(), bounded<4>(3));
+
+    // the window's last element is past the span's
+    auto result = crop(vector, 1, 3);
+
+    // the window has the bound of the span's shape
+    static_assert(constant_shaped<decltype(result)>);
+    assert(4 == shape(result));
+
+    assert(2 == result.size());
+    assert(1 == result[0]);
+    assert(2 == result[1]);
+    assert(not element_exists(result, 2));
+  }
+
+  {
+    // test a window which reaches past the last element of a vector that is not a span
+
+    std::span vector(numbers.data(), numbers.size());
+
+    // column 1 of a matrix of 4 rows and 3 columns is 4, 5, 6, 7
+    auto column = slice(reshape(vector, std::pair(4_c, 3)), std::pair(_, 1));
+
+    // the window's last three elements are past the column's
+    auto result = crop(column, 2, 5);
+
+    // the window's shape is no greater than the column's
+    assert(4 == shape(result));
+
+    assert(element_exists(result, 0));
+    assert(element_exists(result, 1));
+    assert(not element_exists(result, 2));
+    assert(not element_exists(result, 3));
+
+    assert(6 == result[0]);
+    assert(7 == result[1]);
+  }
+
+  {
     // test a tensor that is not memory
 
     auto result = crop(lattice(ubu::int2(0,0), ubu::int2(8,8)), ubu::int2(3,5), ubu::int2(2,2));

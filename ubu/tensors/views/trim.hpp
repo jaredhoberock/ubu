@@ -14,7 +14,8 @@ namespace ubu
 {
 
 // returns the window of tensor which begins at zero and has the given shape
-// precondition: is_inside(shape, ubu::shape(tensor))
+// the window may reach past the elements of tensor: its elements are the ones tensor has
+// precondition: no part of shape is negative
 template<tensor T, congruent<tensor_shape_t<T&&>> S>
 constexpr view auto trim(T&& tensor, const S& shape)
 {
