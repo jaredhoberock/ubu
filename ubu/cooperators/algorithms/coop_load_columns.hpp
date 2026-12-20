@@ -3,6 +3,7 @@
 #include "../../detail/prologue.hpp"
 
 #include "../../utilities/constant_valued.hpp"
+#include "../../tensors/load.hpp"
 #include "../../tensors/matrices/contiguous_column_major_matrix.hpp"
 #include "../../tensors/matrices/matrix_height.hpp"
 #include "../../tensors/matrices/matrix.hpp"

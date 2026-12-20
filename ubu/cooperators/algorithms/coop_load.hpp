@@ -2,6 +2,7 @@
 
 #include "../../detail/prologue.hpp"
 #include "../../utilities/constant.hpp"
+#include "../../tensors/load.hpp"
 #include "../../tensors/matrices/column_major_layout.hpp"
 #include "../../tensors/traits/tensor_element.hpp"
 #include "../../tensors/vectors/inplace_vector.hpp"

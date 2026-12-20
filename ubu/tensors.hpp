@@ -34,6 +34,7 @@
 #include "tensors/element_exists.hpp"
 #include "tensors/inplace_tensor.hpp"
 #include "tensors/iterators.hpp"
+#include "tensors/load.hpp"
 #include "tensors/matrices.hpp"
 #include "tensors/shapes.hpp"
 #include "tensors/traits.hpp"
