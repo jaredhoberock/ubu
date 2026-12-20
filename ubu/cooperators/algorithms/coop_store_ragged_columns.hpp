@@ -7,12 +7,14 @@
 #include "../../tensors/vectors/inplace_vector.hpp"
 #include "../../tensors/vectors/span_like.hpp"
 #include "../../utilities/integrals/integral_like.hpp"
+#include "../../utilities/integrals/smaller.hpp"
 #include "../concepts/allocating_cooperator.hpp"
 #include "../containers/uninitialized_coop_array.hpp"
 #include "../primitives/synchronize.hpp"
 #include "coop_copy.hpp"
 #include <concepts>
 #include <cstddef>
+#include <utility>
 
 namespace ubu
 {
@@ -25,9 +27,15 @@ namespace ubu
 // the destination is required to be a contiguous span of memory because this
 // operation is optimized for this case only
 //
+// destination may have room for fewer elements than the columns have
+// the elements without room are not copied
+//
+// each thread receives where the copy of its column stopped: the position in this_column of its first element
+// which was not copied, or N when every element was copied; and the number of its elements copied
+//
 // precondition:
 //   * this_column_begin is the sum of this_column.size() over the threads before this thread
-//   * destination.size() is exactly the sum of all this_column.size()
+//   * destination.size() is no more than the sum of all this_column.size()
 //
 // XXX TODO this function and the overload below have the same body
 //          when store is a customization point, they ought to be one function which calls it
@@ -36,17 +44,20 @@ namespace ubu
 //     coop_store is this function when each this_column_begin is N * id(self)
 template<allocating_cooperator C, class T, std::size_t N, integral_like I, span_like D>
   requires std::convertible_to<T,tensor_element_t<D>>
-constexpr void coop_store_ragged_columns(C self, const inplace_vector<T,N>& this_column, I this_column_begin, D destination)
+constexpr std::pair<int,int> coop_store_ragged_columns(C self, const inplace_vector<T,N>& this_column, I this_column_begin, D destination)
 {
   // cooperatively copy into a shared memory stage
   uninitialized_coop_array<T,C> stage(self, destination.size());
 
   // copy my column into the stage, beginning where my column begins
-  this_column.store(stage.all().subspan(this_column_begin));
+  // a column which begins past the end of the stage has no room
+  std::pair result = this_column.store(stage.all().subspan(smaller(this_column_begin, stage.size())));
   synchronize(self);
 
   // coop_copy returns after every thread has copied its share of the stage
   coop_copy(self, stage.all(), destination);
+
+  return result;
 }
 
 // this overload copies columns which may have holes before or between their elements
@@ -54,20 +65,23 @@ constexpr void coop_store_ragged_columns(C self, const inplace_vector<T,N>& this
 //
 // precondition:
 //   * this_column_begin is the sum of this_column.element_count() over the threads before this thread
-//   * destination.size() is exactly the sum of all this_column.element_count()
+//   * destination.size() is no more than the sum of all this_column.element_count()
 template<allocating_cooperator C, class T, std::size_t N, integral_like I, span_like D>
   requires std::convertible_to<T,tensor_element_t<D>>
-constexpr void coop_store_ragged_columns(C self, const inplace_masked_vector<T,N>& this_column, I this_column_begin, D destination)
+constexpr std::pair<int,int> coop_store_ragged_columns(C self, const inplace_masked_vector<T,N>& this_column, I this_column_begin, D destination)
 {
   // cooperatively copy into a shared memory stage
   uninitialized_coop_array<T,C> stage(self, destination.size());
 
   // copy my column's elements into the stage, beginning where my column begins
-  this_column.store(stage.all().subspan(this_column_begin));
+  // a column which begins past the end of the stage has no room
+  std::pair result = this_column.store(stage.all().subspan(smaller(this_column_begin, stage.size())));
   synchronize(self);
 
   // coop_copy returns after every thread has copied its share of the stage
   coop_copy(self, stage.all(), destination);
+
+  return result;
 }
 
 } // end ubu

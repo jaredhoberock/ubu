@@ -74,4 +74,63 @@ void test_inplace_vector()
 
     assert(not element_exists(vec, 3));
   }
+
+  {
+    // test store
+    // each element is stored at its own position
+
+    std::array<int,3> numbers = {7, 13, 42};
+
+    inplace_vector<int,4> vec(from_vector_like, std::span(numbers));
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    auto [first_not_stored, num_stored] = vec.store(std::span(destination));
+
+    assert(7 == destination[0]);
+    assert(13 == destination[1]);
+    assert(42 == destination[2]);
+    assert(-1 == destination[3]);
+
+    // every element was stored
+    assert(4 == first_not_stored);
+    assert(3 == num_stored);
+  }
+
+  {
+    // test store to a destination with fewer positions than the vector has elements
+    // the elements without a position in the destination are not stored
+
+    std::array<int,3> numbers = {7, 13, 42};
+
+    inplace_vector<int,4> vec(from_vector_like, std::span(numbers));
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    auto [first_not_stored, num_stored] = vec.store(std::span<int>(destination.data(), 2));
+
+    assert(7 == destination[0]);
+    assert(13 == destination[1]);
+    assert(-1 == destination[2]);
+    assert(-1 == destination[3]);
+
+    // the store stopped at the vector's last element, which is at position 2
+    assert(2 == first_not_stored);
+    assert(2 == num_stored);
+  }
+
+  {
+    // test store of a vector without elements
+
+    inplace_vector<int,4> vec;
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    auto [first_not_stored, num_stored] = vec.store(std::span(destination));
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(-1 == destination[i]);
+    }
+
+    assert(4 == first_not_stored);
+    assert(0 == num_stored);
+  }
 }

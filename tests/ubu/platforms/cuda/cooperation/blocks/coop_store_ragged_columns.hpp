@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <functional>
 #include <iostream>
 #include <iterator>
@@ -24,8 +25,9 @@ inline device_vector<int> make_coop_store_ragged_columns_input(int n)
 }
 
 // each thread's column is the odd numbers of its column of the input, with holes where the even numbers were
+// the destination has room for no more than room of them
 template<int max_num_elements_per_thread>
-void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_block, int num_elements_per_block)
+void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_block, int num_elements_per_block, int room)
 {
 #if defined(__CUDACC__)
   using namespace ubu;
@@ -35,9 +37,15 @@ void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_b
   device_vector<int> input = make_coop_store_ragged_columns_input(num_elements_per_block);
   device_vector<int> result(input.size(), -1);
 
+  // what each thread receives from coop_store_ragged_columns
+  device_vector<int> first_not_copied(block_size, -1);
+  device_vector<int> num_copied(block_size, -1);
+
   std::pair matrix_shape(constant<max_num_elements_per_thread>(), block_size);
   auto input_view = compose(std::span(input), column_major_layout(matrix_shape));
   std::span result_view(result.data(), result.size());
+  std::span first_not_copied_view(first_not_copied.data(), first_not_copied.size());
+  std::span num_copied_view(num_copied.data(), num_copied.size());
 
   auto is_odd = [](int x)
   {
@@ -60,18 +68,50 @@ void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_b
     int this_column_size = this_column.element_count();
     auto [carry_in, sum] = coop_exclusive_scan_and_fold(block, std::optional(this_column_size), std::plus());
 
-    coop_store_ragged_columns(block, this_column, carry_in.value_or(0), result_view.first(sum.value_or(0)));
+    auto destination = result_view.first(std::min(sum.value_or(0), room));
+
+    auto [in, out] = coop_store_ragged_columns(block, this_column, carry_in.value_or(0), destination);
+
+    first_not_copied_view[coord.x] = in;
+    num_copied_view[coord.x] = out;
   });
 
-  // the columns of the input are in the order of the threads, so the result is the odd numbers in the input's order
+  // the columns of the input are in the order of the threads, so the result is the odd numbers in the input's order,
+  // as many as there is room for
   // the rest of the result is untouched
   std::vector<int> expected;
-  std::copy_if(input.begin(), input.end(), std::back_inserter(expected), is_odd);
+  std::vector<int> expected_first_not_copied(block_size, max_num_elements_per_thread);
+  std::vector<int> expected_num_copied(block_size, 0);
+
+  for(int thread = 0; thread < block_size; ++thread)
+  {
+    for(int i = 0; i < max_num_elements_per_thread; ++i)
+    {
+      // the position in the input of element i of this thread's column
+      std::size_t position = std::size_t(thread) * max_num_elements_per_thread + i;
+
+      if(position < input.size() and is_odd(input[position]))
+      {
+        if(expected.size() < std::size_t(room))
+        {
+          expected.push_back(input[position]);
+          ++expected_num_copied[thread];
+        }
+        else if(expected_first_not_copied[thread] == max_num_elements_per_thread)
+        {
+          expected_first_not_copied[thread] = i;
+        }
+      }
+    }
+  }
+
   expected.resize(input.size(), -1);
 
-  if(not std::equal(expected.begin(), expected.end(), result.begin()))
+  if(not std::equal(expected.begin(), expected.end(), result.begin())
+     or not std::equal(expected_first_not_copied.begin(), expected_first_not_copied.end(), first_not_copied.begin())
+     or not std::equal(expected_num_copied.begin(), expected_num_copied.end(), num_copied.begin()))
   {
-    std::cerr << "test_coop_store_ragged_columns_of_inplace_masked_vector<" << max_num_elements_per_thread << ">(" << num_warps_per_block << ", " << num_elements_per_block << ") failed" << std::endl;
+    std::cerr << "test_coop_store_ragged_columns_of_inplace_masked_vector<" << max_num_elements_per_thread << ">(" << num_warps_per_block << ", " << num_elements_per_block << ", " << room << ") failed" << std::endl;
     assert(false);
   }
 #endif
@@ -79,8 +119,9 @@ void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_b
 
 // each thread's column is the first few numbers of its column of a matrix of consecutive numbers
 // the number kept differs from thread to thread
+// the destination has room for no more than room of them
 template<int max_num_elements_per_thread>
-void test_coop_store_ragged_columns_of_inplace_vector(int num_warps_per_block)
+void test_coop_store_ragged_columns_of_inplace_vector(int num_warps_per_block, int room)
 {
 #if defined(__CUDACC__)
   using namespace ubu;
@@ -88,7 +129,14 @@ void test_coop_store_ragged_columns_of_inplace_vector(int num_warps_per_block)
   int block_size = num_warps_per_block * cuda::warp_size;
 
   device_vector<int> result(max_num_elements_per_thread * block_size, -1);
+
+  // what each thread receives from coop_store_ragged_columns
+  device_vector<int> first_not_copied(block_size, -1);
+  device_vector<int> num_copied(block_size, -1);
+
   std::span result_view(result.data(), result.size());
+  std::span first_not_copied_view(first_not_copied.data(), first_not_copied.size());
+  std::span num_copied_view(num_copied.data(), num_copied.size());
 
   ubu::int2 shape(block_size,1);
   ubu::int2 workspace_shape(dynamic_size_in_bytes_of_coop_alloca(max_num_elements_per_thread * block_size * sizeof(int)), 0);
@@ -116,25 +164,44 @@ void test_coop_store_ragged_columns_of_inplace_vector(int num_warps_per_block)
 
     auto [carry_in, sum] = coop_exclusive_scan_and_fold(block, std::optional(num_kept), std::plus());
 
-    coop_store_ragged_columns(block, this_column, carry_in.value_or(0), result_view.first(sum.value_or(0)));
+    auto destination = result_view.first(std::min(sum.value_or(0), room));
+
+    auto [in, out] = coop_store_ragged_columns(block, this_column, carry_in.value_or(0), destination);
+
+    first_not_copied_view[coord.x] = in;
+    num_copied_view[coord.x] = out;
   });
 
   // the rest of the result is untouched
   std::vector<int> expected;
+  std::vector<int> expected_first_not_copied(block_size, max_num_elements_per_thread);
+  std::vector<int> expected_num_copied(block_size, 0);
+
   for(int thread = 0; thread < block_size; ++thread)
   {
     int num_kept = thread % (max_num_elements_per_thread + 1);
 
     for(int i = 0; i < num_kept; ++i)
     {
-      expected.push_back(thread * max_num_elements_per_thread + i);
+      if(expected.size() < std::size_t(room))
+      {
+        expected.push_back(thread * max_num_elements_per_thread + i);
+        ++expected_num_copied[thread];
+      }
+      else if(expected_first_not_copied[thread] == max_num_elements_per_thread)
+      {
+        expected_first_not_copied[thread] = i;
+      }
     }
   }
+
   expected.resize(result.size(), -1);
 
-  if(not std::equal(expected.begin(), expected.end(), result.begin()))
+  if(not std::equal(expected.begin(), expected.end(), result.begin())
+     or not std::equal(expected_first_not_copied.begin(), expected_first_not_copied.end(), first_not_copied.begin())
+     or not std::equal(expected_num_copied.begin(), expected_num_copied.end(), num_copied.begin()))
   {
-    std::cerr << "test_coop_store_ragged_columns_of_inplace_vector<" << max_num_elements_per_thread << ">(" << num_warps_per_block << ") failed" << std::endl;
+    std::cerr << "test_coop_store_ragged_columns_of_inplace_vector<" << max_num_elements_per_thread << ">(" << num_warps_per_block << ", " << room << ") failed" << std::endl;
     assert(false);
   }
 #endif
@@ -156,7 +223,11 @@ void test_coop_store_ragged_columns()
 
     if(max_num_elements_per_thread * block_size <= max_smem_capacity)
     {
-      test_coop_store_ragged_columns_of_inplace_vector<max_num_elements_per_thread>(num_warps_per_block);
+      // test room for every element, for none, for one, and for some
+      for(int room : {max_num_elements_per_thread * block_size, 0, 1, max_num_elements_per_thread * block_size / 5})
+      {
+        test_coop_store_ragged_columns_of_inplace_vector<max_num_elements_per_thread>(num_warps_per_block, room);
+      }
     }
 
     // test many possible elements per block
@@ -174,7 +245,11 @@ void test_coop_store_ragged_columns()
         break;
       }
 
-      test_coop_store_ragged_columns_of_inplace_masked_vector<max_num_elements_per_thread>(num_warps_per_block, num_elements_per_block);
+      // test room for every element, for none, for one, and for some
+      for(int room : {num_elements_per_block, 0, 1, num_elements_per_block / 3})
+      {
+        test_coop_store_ragged_columns_of_inplace_masked_vector<max_num_elements_per_thread>(num_warps_per_block, num_elements_per_block, room);
+      }
     }
   }
 }

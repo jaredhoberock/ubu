@@ -273,18 +273,36 @@ class inplace_vector
       return i < size();
     }
 
+    // stores each element at its own position of dst
+    // an element whose position in dst does not exist is not stored
+    //
+    // returns where the store stopped: the position of the first element which was not stored,
+    // or capacity() when every element was stored; and the number of elements stored
     template<vector_like V>
       requires std::convertible_to<T,ubu::tensor_element_t<V>>
-    constexpr void store(V dst) const
+    constexpr std::pair<int,int> store(V dst) const
     {
+      int first_not_stored = capacity();
+      int num_stored = 0;
+
       #pragma unroll
       for(int i = 0; i < capacity(); ++i)
       {
-        if(i < size() and ubu::element_exists(dst, i))
+        if(i < size())
         {
-          dst[i] = (*this)[i];
+          if(ubu::element_exists(dst, i))
+          {
+            dst[i] = (*this)[i];
+            ++num_stored;
+          }
+          else if(first_not_stored == capacity())
+          {
+            first_not_stored = i;
+          }
         }
       }
+
+      return {first_not_stored, num_stored};
     }
 
     // consumes this vector and returns an inplace_masked_vector<T,N> of its elements which satisfy pred

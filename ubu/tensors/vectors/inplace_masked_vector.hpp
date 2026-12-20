@@ -115,10 +115,16 @@ class inplace_masked_vector
     // stores the elements, in the order of their positions, at the first positions of dst
     // the holes before and between the elements are not stored: the n-th element is stored at dst[n]
     // an element whose position in dst does not exist is not stored
+    //
+    // returns where the store stopped: the position of the first element which was not stored,
+    // or capacity() when every element was stored; and the number of elements stored
     template<vector_like V>
       requires std::convertible_to<T,ubu::tensor_element_t<V>>
-    constexpr void store(V dst) const
+    constexpr std::pair<int,int> store(V dst) const
     {
+      int first_not_stored = capacity();
+      int num_stored = 0;
+
       // the number of elements before position i
       int n = 0;
 
@@ -130,11 +136,18 @@ class inplace_masked_vector
           if(ubu::element_exists(dst, n))
           {
             dst[n] = (*this)[i];
+            ++num_stored;
+          }
+          else if(first_not_stored == capacity())
+          {
+            first_not_stored = i;
           }
 
           ++n;
         }
       }
+
+      return {first_not_stored, num_stored};
     }
 
   private:

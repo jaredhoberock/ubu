@@ -188,12 +188,16 @@ void test_inplace_masked_vector()
     inplace_masked_vector vec(elements, flags);
 
     std::array<int,4> destination = {-1, -1, -1, -1};
-    vec.store(std::span(destination));
+    auto [first_not_stored, num_stored] = vec.store(std::span(destination));
 
     assert(13 == destination[0]);
     assert(66 == destination[1]);
     assert(-1 == destination[2]);
     assert(-1 == destination[3]);
+
+    // every element was stored
+    assert(4 == first_not_stored);
+    assert(2 == num_stored);
   }
 
   {
@@ -202,12 +206,15 @@ void test_inplace_masked_vector()
     inplace_masked_vector<int,4> vec;
 
     std::array<int,4> destination = {-1, -1, -1, -1};
-    vec.store(std::span(destination));
+    auto [first_not_stored, num_stored] = vec.store(std::span(destination));
 
     for(int i = 0; i < 4; ++i)
     {
       assert(-1 == destination[i]);
     }
+
+    assert(4 == first_not_stored);
+    assert(0 == num_stored);
   }
 
   {
@@ -222,12 +229,15 @@ void test_inplace_masked_vector()
     inplace_masked_vector vec(elements, flags);
 
     std::array<int,4> destination = {-1, -1, -1, -1};
-    vec.store(std::span(destination));
+    auto [first_not_stored, num_stored] = vec.store(std::span(destination));
 
     for(int i = 0; i < 4; ++i)
     {
       assert(numbers[i] == destination[i]);
     }
+
+    assert(4 == first_not_stored);
+    assert(4 == num_stored);
   }
 
   {
@@ -243,12 +253,40 @@ void test_inplace_masked_vector()
     inplace_masked_vector vec(elements, flags);
 
     std::array<int,4> destination = {-1, -1, -1, -1};
-    vec.store(std::span<int>(destination.data(), 2));
+    auto [first_not_stored, num_stored] = vec.store(std::span<int>(destination.data(), 2));
 
     assert(7 == destination[0]);
     assert(42 == destination[1]);
     assert(-1 == destination[2]);
     assert(-1 == destination[3]);
+
+    // the store stopped at the vector's last element, which is at position 3
+    assert(3 == first_not_stored);
+    assert(2 == num_stored);
+  }
+
+  {
+    // test store to a destination without positions
+    // the store stops at the vector's first element, which comes after a hole
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,4> truths = {false, true, false, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    auto [first_not_stored, num_stored] = vec.store(std::span<int>(destination.data(), 0));
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(-1 == destination[i]);
+    }
+
+    assert(1 == first_not_stored);
+    assert(0 == num_stored);
   }
 
   // only an inplace_vector which is going away may be consumed by keep_if
