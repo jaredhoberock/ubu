@@ -4,6 +4,7 @@
 
 #include "blocks/block_like.hpp"
 #include "blocks/coop_exclusive_scan.hpp"
+#include "blocks/coop_exclusive_scan_and_fold.hpp"
 #include "blocks/coop_gather.hpp"
 #include "blocks/coop_inclusive_scan.hpp"
 #include "blocks/coop_scatter.hpp"
