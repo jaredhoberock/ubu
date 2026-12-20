@@ -33,5 +33,7 @@ constexpr std::uint16_t synchronize_and_count(G, bool value)
 
 } // end ubu::cuda
 
+#include "grids/coop_copy_if.hpp"
+
 #include "../../../detail/epilogue.hpp"
 
