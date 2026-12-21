@@ -396,4 +396,67 @@ void test_inplace_masked_vector()
 
     assert(0 == vec.element_count());
   }
+
+  // only an inplace_masked_vector which is going away may be consumed by filter
+  static_assert(has_filter<inplace_masked_vector<int,4>&&, bool (*)(int)>);
+  static_assert(not has_filter<inplace_masked_vector<int,4>&, bool (*)(int)>);
+  static_assert(not has_filter<const inplace_masked_vector<int,4>&, bool (*)(int)>);
+
+  {
+    // test inplace_masked_vector::filter
+    // the vector has a hole before its elements, and the result has another between its elements
+
+    std::array<int,4> numbers = {8, 13, 42, 67};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+
+    inplace_masked_vector vec = std::move(elements).filter([](int x)
+    {
+      return 8 < x;
+    });
+
+    int num_asked = 0;
+
+    inplace_masked_vector result = std::move(vec).filter([&](int x)
+    {
+      ++num_asked;
+      return x % 2 == 1;
+    });
+
+    static_assert(std::same_as<inplace_masked_vector<int,4>, decltype(result)>);
+
+    // the predicate is asked of the vector's three elements, and is not asked of its hole
+    assert(3 == num_asked);
+
+    assert(4 == shape(result));
+    assert(2 == result.element_count());
+
+    assert(not element_exists(result, 0));
+    assert(element_exists(result, 1));
+    assert(not element_exists(result, 2));
+    assert(element_exists(result, 3));
+
+    assert(13 == result[1]);
+    assert(67 == result[3]);
+  }
+
+  {
+    // test inplace_masked_vector::filter when no element satisfies the predicate
+
+    std::array<int,4> numbers = {8, 13, 42, 67};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+
+    inplace_masked_vector vec = std::move(elements).filter([](int x)
+    {
+      return 8 < x;
+    });
+
+    inplace_masked_vector result = std::move(vec).filter([](int)
+    {
+      return false;
+    });
+
+    assert(0 == result.element_count());
+  }
 }

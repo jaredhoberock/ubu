@@ -112,6 +112,27 @@ class inplace_masked_vector
       return (bits_ >> i) & 1;
     }
 
+    // consumes this vector and returns an inplace_masked_vector of its elements which satisfy pred
+    // each element is at the position it had, and the position of an element which does not satisfy pred is a hole
+    //
+    // only a vector which is going away may be consumed, as in std::move(vec).filter(pred)
+    template<class P>
+      requires std::predicate<const P&, const T&>
+    [[gnu::always_inline]] constexpr inplace_masked_vector filter(const P& pred) &&
+    {
+      // pred is asked of each element where this vector holds it, and is not asked of a hole
+      #pragma unroll
+      for(int i = 0; i < capacity(); ++i)
+      {
+        if(element_exists(i) and not pred(std::as_const(*this)[i]))
+        {
+          bits_ &= ~(bitset_type(1) << i);
+        }
+      }
+
+      return *this;
+    }
+
     // stores the elements, in the order of their positions, at the first positions of dst
     // the holes before and between the elements are not stored: the n-th element is stored at dst[n]
     // an element whose position in dst does not exist is not stored
