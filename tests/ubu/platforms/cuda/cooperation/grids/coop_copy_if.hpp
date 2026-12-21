@@ -91,13 +91,14 @@ void test_coop_copy_if(int n, int room, int num_kept_of_3, B block_size, int num
 
   wait(after);
 
-  // the expected result is std::copy_if into a destination which can fill
+  // the expected result is std::copy_if of the source, read on the host, into a destination which can fill
+  int source_size = ubu::shape(source);
   std::vector<T> expected(room + num_guards, guard);
-  std::size_t expected_num_read = n;
+  std::size_t expected_num_read = source_size;
   std::size_t expected_num_copied = 0;
-  for(int i = 0; i < n; ++i)
+  for(int i = 0; i < source_size; ++i)
   {
-    if(pred(input[i]))
+    if(pred(source[i]))
     {
       if(expected_num_copied == std::size_t(room))
       {
@@ -105,7 +106,7 @@ void test_coop_copy_if(int n, int room, int num_kept_of_3, B block_size, int num
         break;
       }
 
-      expected[expected_num_copied++] = input[i];
+      expected[expected_num_copied++] = source[i];
     }
   }
 
@@ -186,6 +187,41 @@ void test_coop_copy_if()
     return transform(input, std::identity());
   };
 
+  // the input in two parts, one after the other
+  // the elements copied must be the input's, not their positions
+  auto two_parts = [](auto input)
+  {
+    int half = input.size() / 2;
+    return concat(trim(input, half), drop(input, half));
+  };
+
+  // a view which changes the elements, so the predicate is asked of the changed elements
+  // a changed element is odd, so none is a guard
+  auto changed = [](auto input)
+  {
+    return transform(input, [](auto x)
+    {
+      return 2 * x + 1;
+    });
+  };
+
+  // windows shorter than the input
+  auto first_half = [](auto input)
+  {
+    return trim(input, input.size() / 2);
+  };
+
+  auto middle_half = [](auto input)
+  {
+    return crop(input, input.size() / 4, input.size() / 2);
+  };
+
+  // a view in which nothing is hidden
+  auto nothing_hidden = [](auto input)
+  {
+    return hide(input, false);
+  };
+
   for(int num_blocks : {1, 2, 7})
   {
     // the default grainsize
@@ -199,5 +235,12 @@ void test_coop_copy_if()
 
     // a source which is not a span of memory
     test_coop_copy_if<int>(64_c, num_blocks, view, 5_c);
+
+    // sources which are not the input's span, each of whose elements exist
+    test_coop_copy_if<int>(64_c, num_blocks, two_parts, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, changed, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, first_half, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, middle_half, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, nothing_hidden, 5_c);
   }
 }

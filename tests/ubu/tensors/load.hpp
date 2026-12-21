@@ -39,6 +39,76 @@ struct array_with_load_member_function : std::array<int,4>
 } // end ns
 
 
+// tests load of views of a vector of the six elements 10, 11, 12, 13, 14, 15
+// the elements are not their positions, so a load which returns positions is caught
+template<class V>
+void test_load_of_views(V& vector)
+{
+  using namespace ubu;
+
+  {
+    // test a view in which nothing is hidden, and a view in which everything is
+
+    auto all_of_it = load(hide(vector, false));
+    auto none_of_it = load(hide(vector, true));
+
+    for(int i = 0; i < 6; ++i)
+    {
+      assert(element_exists(all_of_it, i));
+      assert(10 + i == all_of_it[i]);
+
+      assert(not element_exists(none_of_it, i));
+    }
+  }
+
+  {
+    // test a gather: the elements are the vector's at the indices, not the indices
+
+    std::array<int,6> indices = {5, 4, 3, 2, 1, 0};
+
+    auto result = load(compose(vector, trim(std::span(indices), 6_c)));
+
+    for(int i = 0; i < 6; ++i)
+    {
+      assert(element_exists(result, i));
+      assert(15 - i == result[i]);
+    }
+  }
+
+  {
+    // test a view which changes the elements
+
+    auto result = load(transform(vector, [](int x)
+    {
+      return x + 100;
+    }));
+
+    for(int i = 0; i < 6; ++i)
+    {
+      assert(element_exists(result, i));
+      assert(110 + i == result[i]);
+    }
+  }
+
+  {
+    // test a view in which nothing is hidden of a mask whose elements come before its holes
+
+    std::array<bool,6> flags = {true, true, true, true, false, false};
+
+    auto result = load(hide(mask(vector, flags), false));
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(element_exists(result, i));
+      assert(10 + i == result[i]);
+    }
+
+    assert(not element_exists(result, 4));
+    assert(not element_exists(result, 5));
+  }
+}
+
+
 void test_load()
 {
   using namespace ubu;
@@ -201,6 +271,86 @@ void test_load()
 
     assert(42 == load(x));
   }
+
+  {
+    // test views of an array
+
+    std::array<int,6> numbers = {10, 11, 12, 13, 14, 15};
+
+    test_load_of_views(numbers);
+  }
+
+  {
+    // test views of a window of constant shape of a span, which has its own element_exists
+
+    std::array<int,6> numbers = {10, 11, 12, 13, 14, 15};
+
+    auto vector = trim(std::span(numbers), 6_c);
+
+    test_load_of_views(vector);
+  }
+
+  {
+    // test views of an inplace_vector, which has its own element_exists
+
+    std::array<int,6> numbers = {10, 11, 12, 13, 14, 15};
+
+    inplace_vector<int,6> vector(from_vector_like, std::span(numbers));
+
+    test_load_of_views(vector);
+  }
+
+  {
+    // test a view in which nothing is hidden of a vector of more than 64 elements
+
+    std::array<int,100> numbers{};
+
+    auto result = load(hide(numbers, false));
+
+    for(int i = 0; i < 100; ++i)
+    {
+      assert(element_exists(result, i));
+    }
+  }
+
+  //{
+  //  // XXX this fails because the holes of the view come between its elements
+  //  //     the result's size is 3, its elements 0 and 2 were never constructed, and 13 and 15 are out of reach
+  //  std::array<int,6> numbers = {10, 11, 12, 13, 14, 15};
+
+  //  auto result = load(mask(numbers, [](int i)
+  //  {
+  //    return i % 2 == 1;
+  //  }));
+
+  //  for(int i = 0; i < 6; ++i)
+  //  {
+  //    if(i % 2 == 1)
+  //    {
+  //      assert(10 + i == result[i]);
+  //    }
+  //    else
+  //    {
+  //      assert(not element_exists(result, i));
+  //    }
+  //  }
+  //}
+
+  //{
+  //  // XXX this fails because a flag which is false comes before a flag which is true
+  //  //     the result's size is 3, its element 1 was never constructed, and 13 is out of reach
+  //  std::array<int,6> numbers = {10, 11, 12, 13, 14, 15};
+  //  std::array<bool,6> flags = {true, false, true, true, false, false};
+
+  //  auto result = load(mask(numbers, flags));
+
+  //  assert(10 == result[0]);
+  //  assert(not element_exists(result, 1));
+  //  assert(12 == result[2]);
+  //  assert(13 == result[3]);
+  //  assert(not element_exists(result, 4));
+  //  assert(not element_exists(result, 5));
+  //}
 
   //{
   //  // XXX this fails because the holes of the vector come between its elements

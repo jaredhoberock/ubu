@@ -112,4 +112,40 @@ void test_hide()
 
     assert(std::vector<int>({-1, -1, -1, -1, -1, -1}) == copy);
   }
+
+  {
+    // test windows of the view
+
+    std::span vector(numbers.data(), numbers.size());
+
+    auto all_of_it = hide(vector, false);
+    auto none_of_it = hide(vector, true);
+
+    // a window keeps its constant shape
+    auto cropped = crop(all_of_it, 4, 4_c);
+    auto trimmed = trim(all_of_it, 4_c);
+    auto trimmed_none = trim(none_of_it, 4_c);
+
+    static_assert(constant_shaped<decltype(cropped)>);
+    static_assert(constant_shaped<decltype(trimmed)>);
+    static_assert(constant_shaped<decltype(trimmed_none)>);
+
+    assert(4 == shape(cropped));
+    assert(4 == shape(trimmed));
+    assert(4 == shape(trimmed_none));
+
+    // the window which reaches past the vector has only the elements the vector has
+    assert(4 == cropped[0]);
+    assert(5 == cropped[1]);
+    assert(not element_exists(cropped, 2));
+    assert(not element_exists(cropped, 3));
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(element_exists(trimmed, i));
+      assert(i == trimmed[i]);
+
+      assert(not element_exists(trimmed_none, i));
+    }
+  }
 }
