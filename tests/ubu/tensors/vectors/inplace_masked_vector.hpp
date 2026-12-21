@@ -7,9 +7,9 @@
 #include <utility>
 
 template<class V, class P>
-concept has_keep_if = requires(V vec, P pred)
+concept has_filter = requires(V vec, P pred)
 {
-  std::forward<V>(vec).keep_if(pred);
+  std::forward<V>(vec).filter(pred);
 };
 
 void test_inplace_masked_vector()
@@ -289,20 +289,20 @@ void test_inplace_masked_vector()
     assert(0 == num_stored);
   }
 
-  // only an inplace_vector which is going away may be consumed by keep_if
-  static_assert(has_keep_if<inplace_vector<int,4>&&, bool (*)(int)>);
-  static_assert(not has_keep_if<inplace_vector<int,4>&, bool (*)(int)>);
-  static_assert(not has_keep_if<const inplace_vector<int,4>&, bool (*)(int)>);
+  // only an inplace_vector which is going away may be consumed by filter
+  static_assert(has_filter<inplace_vector<int,4>&&, bool (*)(int)>);
+  static_assert(not has_filter<inplace_vector<int,4>&, bool (*)(int)>);
+  static_assert(not has_filter<const inplace_vector<int,4>&, bool (*)(int)>);
 
   {
-    // test inplace_vector::keep_if
+    // test inplace_vector::filter
     // the result has a hole before its first element and a hole between its elements
 
     std::array<int,4> numbers = {8, 13, 42, 67};
 
     inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
 
-    inplace_masked_vector vec = std::move(elements).keep_if([](int x)
+    inplace_masked_vector vec = std::move(elements).filter([](int x)
     {
       return x % 2 == 1;
     });
@@ -322,14 +322,14 @@ void test_inplace_masked_vector()
   }
 
   {
-    // test inplace_vector::keep_if of a vector whose last elements do not exist
+    // test inplace_vector::filter of a vector whose last elements do not exist
     // a position without an element does not get one, whatever the predicate returns
 
     std::array<int,2> numbers = {7, 13};
 
     inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
 
-    inplace_masked_vector vec = std::move(elements).keep_if([](int)
+    inplace_masked_vector vec = std::move(elements).filter([](int)
     {
       return true;
     });
@@ -346,13 +346,13 @@ void test_inplace_masked_vector()
   }
 
   {
-    // test inplace_vector::keep_if when no element satisfies the predicate
+    // test inplace_vector::filter when no element satisfies the predicate
 
     std::array<int,4> numbers = {7, 13, 42, 66};
 
     inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
 
-    inplace_masked_vector vec = std::move(elements).keep_if([](int x)
+    inplace_masked_vector vec = std::move(elements).filter([](int x)
     {
       return x < 0;
     });
@@ -366,13 +366,13 @@ void test_inplace_masked_vector()
   }
 
   {
-    // test inplace_vector::keep_if when every element satisfies the predicate
+    // test inplace_vector::filter when every element satisfies the predicate
 
     std::array<int,4> numbers = {7, 13, 42, 66};
 
     inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
 
-    inplace_masked_vector vec = std::move(elements).keep_if([](int x)
+    inplace_masked_vector vec = std::move(elements).filter([](int x)
     {
       return x > 0;
     });
@@ -387,9 +387,9 @@ void test_inplace_masked_vector()
   }
 
   {
-    // test inplace_vector::keep_if of a vector without elements
+    // test inplace_vector::filter of a vector without elements
 
-    inplace_masked_vector vec = inplace_vector<int,4>().keep_if([](int)
+    inplace_masked_vector vec = inplace_vector<int,4>().filter([](int)
     {
       return true;
     });

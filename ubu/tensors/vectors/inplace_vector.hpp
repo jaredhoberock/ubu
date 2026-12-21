@@ -309,13 +309,13 @@ class inplace_vector
     // consumes this vector and returns an inplace_masked_vector<T,N> of its elements which satisfy pred
     // each element is at the position it had, and the position of an element which does not satisfy pred is a hole
     //
-    // only a vector which is going away may be consumed, as in std::move(vec).keep_if(pred)
+    // only a vector which is going away may be consumed, as in std::move(vec).filter(pred)
     // the result takes this vector's elements, so in a kernel they are held once
     //
     // the return type is deduced because inplace_masked_vector<T,N> does not exist for every T and N
     template<class P>
       requires std::predicate<const P&, const T&>
-    [[gnu::always_inline]] constexpr auto keep_if(const P& pred) &&
+    [[gnu::always_inline]] constexpr auto filter(const P& pred) &&
     {
       return inplace_masked_vector<T,N>(std::move(*this), pred);
     }

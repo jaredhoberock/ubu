@@ -147,7 +147,7 @@ template<cooperative_grid_like G, vector_like S, span_like D, class P, int N = d
     matrix auto input_mtx = slice(input_tiles, std::tuple(_, _, tile));
 
     // cooperatively load each thread's column of the tile, with holes where an element does not satisfy pred
-    inplace_masked_vector thread_values = coop_load_columns(block, input_mtx).keep_if(pred);
+    inplace_masked_vector thread_values = coop_load_columns(block, input_mtx).filter(pred);
 
     // scan across the block to count the elements kept before each thread's, and in the tile
     std::uint32_t num_kept = thread_values.element_count();
