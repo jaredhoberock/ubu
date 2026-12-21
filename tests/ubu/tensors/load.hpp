@@ -36,6 +36,30 @@ struct array_with_load_member_function : std::array<int,4>
   }
 };
 
+// a function which counts its calls
+struct counted_identity
+{
+  int* num_calls;
+
+  constexpr int operator()(int x) const
+  {
+    ++*num_calls;
+    return x;
+  }
+};
+
+// a predicate which counts its calls
+struct counted_is_odd
+{
+  int* num_calls;
+
+  constexpr bool operator()(int x) const
+  {
+    ++*num_calls;
+    return x % 2 == 1;
+  }
+};
+
 } // end ns
 
 
@@ -105,6 +129,85 @@ void test_load_of_views(V& vector)
 
     assert(not element_exists(result, 4));
     assert(not element_exists(result, 5));
+  }
+
+  {
+    // test a view of the elements which satisfy a predicate, whose holes come between its elements
+
+    auto result = load(filter(vector, [](int x)
+    {
+      return x % 2 == 1;
+    }));
+
+    static_assert(std::same_as<inplace_masked_vector<int,6>, decltype(result)>);
+
+    for(int i = 0; i < 6; ++i)
+    {
+      assert((i % 2 == 1) == element_exists(result, i));
+    }
+
+    assert(11 == result[1]);
+    assert(13 == result[3]);
+    assert(15 == result[5]);
+  }
+
+  {
+    // test a view of such a view: an element is held when it satisfies both predicates
+
+    auto odd = filter(vector, [](int x)
+    {
+      return x % 2 == 1;
+    });
+
+    auto result = load(filter(odd, [](int x)
+    {
+      return 12 < x;
+    }));
+
+    for(int i = 0; i < 6; ++i)
+    {
+      assert((i == 3 or i == 5) == element_exists(result, i));
+    }
+
+    assert(13 == result[3]);
+    assert(15 == result[5]);
+  }
+
+  {
+    // test a predicate of elements which a function computes
+
+    auto changed = transform(vector, [](int x)
+    {
+      return x + 100;
+    });
+
+    auto result = load(filter(changed, [](int x)
+    {
+      return x % 2 == 1;
+    }));
+
+    for(int i = 0; i < 6; ++i)
+    {
+      assert((i % 2 == 1) == element_exists(result, i));
+    }
+
+    assert(111 == result[1]);
+    assert(113 == result[3]);
+    assert(115 == result[5]);
+  }
+
+  {
+    // test a predicate of a view in which everything is hidden
+
+    auto result = load(filter(hide(vector, true), [](int)
+    {
+      return true;
+    }));
+
+    for(int i = 0; i < 6; ++i)
+    {
+      assert(not element_exists(result, i));
+    }
   }
 }
 
@@ -311,6 +414,49 @@ void test_load()
     {
       assert(element_exists(result, i));
     }
+  }
+
+  {
+    // test that load of a view of the elements which satisfy a predicate
+    // computes each element once and asks the predicate of it once
+
+    int num_computed = 0;
+    int num_asked = 0;
+
+    std::array<int,6> numbers = {10, 11, 12, 13, 14, 15};
+
+    auto computed = transform(numbers, ns::counted_identity{&num_computed});
+
+    auto result = load(filter(computed, ns::counted_is_odd{&num_asked}));
+
+    assert(6 == num_computed);
+    assert(6 == num_asked);
+
+    assert(element_exists(result, 1));
+    assert(11 == result[1]);
+  }
+
+  {
+    // test a column of a matrix of the elements which satisfy a predicate
+
+    std::array<int,6> numbers = {10, 11, 12, 13, 14, 15};
+
+    // 2 rows and 3 columns
+    auto matrix = reshape(std::span(numbers), std::pair(2_c, 3));
+
+    auto odd = filter(matrix, [](int x)
+    {
+      return x % 2 == 1;
+    });
+
+    // column 1 of the matrix is 12, 13
+    auto result = load(slice(odd, std::pair(_, 1)));
+
+    static_assert(std::same_as<inplace_masked_vector<int,2>, decltype(result)>);
+
+    assert(not element_exists(result, 0));
+    assert(element_exists(result, 1));
+    assert(13 == result[1]);
   }
 
   //{
