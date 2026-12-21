@@ -11,6 +11,7 @@
 #include "../element_exists.hpp"
 #include "../shapes/shape.hpp"
 #include "../traits/tensor_coordinate.hpp"
+#include "../traits/tensor_element.hpp"
 #include "../traits/tensor_shape.hpp"
 #include "../vectors/span_like.hpp"
 #include "layouts/concepts/coshaped_layout.hpp"
@@ -48,8 +49,12 @@ class composed_view : public view_base
       return ubu::coshape(a());
     }
 
+    // a function which has its own element_exists may have no result for an element of b,
+    // and a view with holes has no size
     template<class A_ = A, class B_ = B>
-      requires (not tensor<A_> and sized_tensor<B_>)
+      requires (not tensor<A_>
+                and sized_tensor<B_>
+                and not detail::has_element_exists_customization<const A_&, tensor_element_t<B_>>)
     constexpr auto size() const
     {
       return ubu::size(b_);
@@ -67,8 +72,10 @@ class composed_view : public view_base
     {
       if (not ubu::element_exists(b_, coord)) return false;
 
+      // a tensor has a domain, and a function may have its own element_exists,
+      // which says whether it has a result for an element of b
       // avoid evaluating element(b_, coord) if we don't need to
-      if constexpr (shaped<A>)
+      if constexpr (shaped<A> or detail::has_element_exists_customization<const A&, tensor_element_t<B>>)
       {
         auto a_coord = element(b_, coord);
 

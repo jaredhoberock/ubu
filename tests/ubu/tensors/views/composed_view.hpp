@@ -2,6 +2,7 @@
 #include <cassert>
 #include <numeric>
 #include <ranges>
+#include <span>
 #include <ubu/tensors/coordinates/comparisons.hpp>
 #include <ubu/tensors/iterators.hpp>
 #include <ubu/tensors/matrices/column_major_layout.hpp>
@@ -112,6 +113,68 @@ void test_slice()
   }
 }
 
+// a function which doubles its argument, and has a result only for an even argument
+struct double_of_even
+{
+  constexpr int operator()(int x) const
+  {
+    return 2 * x;
+  }
+
+  constexpr bool element_exists(int x) const
+  {
+    return x % 2 == 0;
+  }
+};
+
+void test_function()
+{
+  using namespace ns;
+  using namespace std;
+
+  vector<int> numbers = {10, 11, 12, 13};
+
+  span tensor(numbers.data(), numbers.size());
+
+  {
+    // test a function without its own element_exists
+
+    composed_view v([](int x)
+    {
+      return 2 * x;
+    },
+    tensor);
+
+    // the function has a result for every element of the tensor, so the view has the tensor's size
+    static_assert(sized_tensor<decltype(v)>);
+    assert(4 == v.size());
+
+    for(int i = 0; i < 4; ++i)
+    {
+      assert(ns::element_exists(v, i));
+      assert(2 * numbers[i] == v[i]);
+    }
+  }
+
+  {
+    // test a function with its own element_exists
+
+    composed_view v(double_of_even{}, tensor);
+
+    // the view has holes, so it has no size
+    static_assert(not sized_tensor<decltype(v)>);
+
+    // an element exists when the function has a result for the tensor's element
+    assert(ns::element_exists(v, 0));
+    assert(not ns::element_exists(v, 1));
+    assert(ns::element_exists(v, 2));
+    assert(not ns::element_exists(v, 3));
+
+    assert(20 == v[0]);
+    assert(24 == v[2]);
+  }
+}
+
 void test_composed_view()
 {
   using namespace std;
@@ -125,5 +188,7 @@ void test_composed_view()
   test(ns::convert_shape<pair<ns::int3, ns::int2>>(n));
 
   test_slice();
+
+  test_function();
 }
 
