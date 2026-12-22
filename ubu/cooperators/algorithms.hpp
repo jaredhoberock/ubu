@@ -4,6 +4,7 @@
 
 #include "algorithms/coop_accumulate_by_coord.hpp"
 #include "algorithms/coop_copy.hpp"
+#include "algorithms/coop_count_keys.hpp"
 #include "algorithms/coop_exclusive_scan.hpp"
 #include "algorithms/coop_exclusive_scan_and_fold.hpp"
 #include "algorithms/coop_fill.hpp"
