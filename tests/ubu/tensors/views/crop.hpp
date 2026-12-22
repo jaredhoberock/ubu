@@ -232,19 +232,118 @@ void test_crop()
     // column 1 of a matrix of 4 rows and 3 columns is 4, 5, 6, 7
     auto column = slice(reshape(vector, std::pair(4_c, 3)), std::pair(_, 1));
 
-    // the window's last three elements are past the column's
+    // the window would reach three elements past the column's last
     auto result = crop(column, 2, 5);
 
-    // the window's shape is no greater than the column's
-    assert(4 == shape(result));
+    // the window ends where the column does
+    assert(2 == shape(result));
 
     assert(element_exists(result, 0));
     assert(element_exists(result, 1));
     assert(not element_exists(result, 2));
-    assert(not element_exists(result, 3));
 
     assert(6 == result[0]);
     assert(7 == result[1]);
+
+    // a window which begins at or past the end of the column has no elements
+    assert(0 == shape(crop(column, 4, 5)));
+    assert(0 == shape(crop(column, 20, 5)));
+  }
+
+  {
+    // test a window of constant shape which reaches past the last element of a vector that is not a span
+
+    std::span vector(numbers.data(), numbers.size());
+
+    // column 1 of a matrix of 4 rows and 3 columns is 4, 5, 6, 7
+    auto column = slice(reshape(vector, std::pair(4_c, 3)), std::pair(_, 1));
+
+    auto result = crop(column, 3, 2_c);
+
+    // the window keeps its shape, and its position past the end of the column has no element
+    static_assert(constant_shaped<decltype(result)>);
+    assert(2 == shape(result));
+
+    assert(element_exists(result, 0));
+    assert(not element_exists(result, 1));
+
+    assert(7 == result[0]);
+  }
+
+  {
+    // test windows which reach past the last element of a zip, of a repeat and of a lattice
+
+    std::span vector(numbers.data(), numbers.size());
+
+    auto pairs = crop(zip(vector, vector), 10, 4);
+
+    assert(2 == shape(pairs));
+    assert(element_exists(pairs, 0));
+    assert(element_exists(pairs, 1));
+    assert(not element_exists(pairs, 2));
+
+    auto [first, second] = pairs[1];
+    assert(11 == first);
+    assert(11 == second);
+
+    assert(0 == shape(crop(zip(vector, vector), 12, 4)));
+    assert(0 == shape(crop(zip(vector, vector), 20, 4)));
+
+    auto sevens = crop(repeat(7, 12), 10, 4);
+
+    assert(2 == shape(sevens));
+    assert(7 == sevens[0]);
+    assert(7 == sevens[1]);
+
+    auto indices = crop(domain(vector), 10, 4);
+
+    assert(2 == shape(indices));
+    assert(10 == indices[0]);
+    assert(11 == indices[1]);
+
+    // a window inside the zip has the shape which was asked for
+    assert(4 == shape(crop(zip(vector, vector), 8, 4)));
+    assert(4 == shape(crop(zip(vector, vector), 3, 4)));
+  }
+
+  {
+    // test a window whose shape is a bounded integer, which reaches past the last element of a zip
+
+    std::span vector(numbers.data(), numbers.size());
+
+    auto result = crop(zip(vector, vector), 10, bounded<4>(3));
+
+    // the window's shape keeps its bound
+    static_assert(bounded_integral_like<decltype(shape(result))>);
+    assert(2 == shape(result));
+    assert(element_exists(result, 1));
+    assert(not element_exists(result, 2));
+  }
+
+  {
+    // test a window which reaches past the last row and the last column of a matrix
+
+    std::span vector(numbers.data(), numbers.size());
+
+    // 3 rows and 4 columns
+    auto matrix = reshape(vector, ubu::int2(3,4));
+
+    // rows 1 and 2 of columns 2 and 3 are all that is left of the matrix after (1,2)
+    auto result = crop(matrix, ubu::int2(1,2), ubu::int2(5,5));
+
+    assert(ubu::int2(2,2) == shape(result));
+
+    for(auto coord : lattice(ubu::int2(2,2)))
+    {
+      assert(element_exists(result, coord));
+      assert((coord.x + 1) + 3 * (coord.y + 2) == result[coord]);
+    }
+
+    // a window which reaches past the last row alone keeps its columns
+    assert(ubu::int2(1,2) == shape(crop(matrix, ubu::int2(2,1), ubu::int2(4,2))));
+
+    // a window which begins past the last column has no elements
+    assert(ubu::int2(2,0) == shape(crop(matrix, ubu::int2(0,7), ubu::int2(2,2))));
   }
 
   {
@@ -255,14 +354,14 @@ void test_crop()
     // the first five elements of a zip
     auto window = crop(zip(vector, vector), 0, 5);
 
-    // the window's last two elements are past the first window's
+    // the window would reach two elements past the first window's last
     auto result = crop(window, 4, 3);
 
-    assert(3 == shape(result));
+    // the window ends where the first window does
+    assert(1 == shape(result));
 
     assert(element_exists(result, 0));
     assert(not element_exists(result, 1));
-    assert(not element_exists(result, 2));
 
     auto [first, second] = result[0];
     assert(4 == first);

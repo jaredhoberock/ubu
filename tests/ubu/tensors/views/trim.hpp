@@ -137,6 +137,33 @@ void test_trim()
   }
 
   {
+    // test a shape greater than that of a vector which is not a span
+
+    std::span vector(numbers.data(), 3);
+
+    // the window ends where the zip does
+    auto result = trim(zip(vector, vector), 9);
+
+    assert(3 == shape(result));
+
+    assert(element_exists(result, 2));
+    assert(not element_exists(result, 3));
+
+    auto [first, second] = result[2];
+    assert(2 == first);
+    assert(2 == second);
+
+    // a window of constant shape keeps its shape, and its position past the end of the zip has no element
+    auto four = trim(zip(vector, vector), 4_c);
+
+    static_assert(constant_shaped<decltype(four)>);
+
+    assert(4 == shape(four));
+    assert(element_exists(four, 2));
+    assert(not element_exists(four, 3));
+  }
+
+  {
     // test assignment through the view
 
     std::vector<int> copy = numbers;

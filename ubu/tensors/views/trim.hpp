@@ -14,7 +14,7 @@ namespace ubu
 {
 
 // returns the window of tensor which begins at zero and has the given shape
-// the window may reach past the elements of tensor: its elements are the ones tensor has
+// the window ends no later than tensor does, as crop's does
 // precondition: no part of shape is negative
 template<tensor T, congruent<tensor_shape_t<T&&>> S>
 constexpr view auto trim(T&& tensor, const S& shape)
