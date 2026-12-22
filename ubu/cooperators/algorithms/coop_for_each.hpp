@@ -2,20 +2,15 @@
 
 #include "../../detail/prologue.hpp"
 
-#include "../../utilities/integrals/ceil_div.hpp"
 #include "../../tensors/concepts/tensor.hpp"
 #include "../../tensors/coordinates/element.hpp"
 #include "../../tensors/element_exists.hpp"
-#include "../../tensors/matrices/row.hpp"
 #include "../../tensors/shapes/shape.hpp"
-#include "../../tensors/shapes/shape_size.hpp"
 #include "../../tensors/traits/tensor_reference.hpp"
 #include "../../tensors/vectors/vector_like.hpp"
-#include "../../tensors/views/reshape.hpp"
 #include "../concepts/cooperator.hpp"
-#include "../primitives/id.hpp"
-#include "../primitives/size.hpp"
 #include "../primitives/synchronize.hpp"
+#include "cyclic_share.hpp"
 #include <concepts>
 #include <utility>
 
@@ -47,17 +42,8 @@ constexpr void for_each(V vector, F f)
 template<cooperator C, tensor T, std::invocable<tensor_reference_t<T>> F>
 constexpr void coop_for_each(C self, T tensor, F f)
 {
-  // view the tensor as a matrix with a row for each thread
-  // each column is a run of size(self) neighboring elements of the tensor, one for each thread
-  // the last column may be incomplete; its missing elements do not exist
-  auto num_columns = ceil_div(shape_size(shape(tensor)), size(self));
-  auto matrix = reshape(tensor, std::pair(size(self), num_columns));
-
-  // my row has the tensor's elements number id(self), id(self) + size(self), id(self) + 2 * size(self), ...
-  auto my_row = row(matrix, id(self));
-
-  // do my portion of the problem
-  detail::for_each(my_row, f);
+  // do my portion of the problem: my share of the tensor's elements
+  detail::for_each(cyclic_share(self, tensor), f);
 
   // wait for the rest of the group
   synchronize(self);
