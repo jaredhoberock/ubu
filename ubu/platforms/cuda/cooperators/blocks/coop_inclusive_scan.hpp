@@ -60,7 +60,9 @@ template<ubu::cuda::block_like B, class T, std::invocable<T,T> F>
 constexpr std::optional<T> coop_inclusive_scan(B group, std::optional<T> value, F binary_op)
 {
   // each warp does a scan
-  value = coop_inclusive_scan(subgroup(group), value, binary_op);
+  // the result is a new object: assigning it to value would keep the padding bytes of the caller's optional,
+  // and a kernel which stores the result would hold those bytes in local memory
+  std::optional result = coop_inclusive_scan(subgroup(group), value, binary_op);
 
   // XXX we actually don't need a subgroup sum for the final warp,
   //     but avoiding that extra allocation uses 2 more registers
@@ -71,7 +73,7 @@ constexpr std::optional<T> coop_inclusive_scan(B group, std::optional<T> value, 
   // the final thread of each warp shares its sum
   if(is_last_in_group(subgroup(group)))
   {
-    warp_sums[subgroup_id(group)] = value;
+    warp_sums[subgroup_id(group)] = result;
   }
 
   synchronize(group);
@@ -100,20 +102,20 @@ constexpr std::optional<T> coop_inclusive_scan(B group, std::optional<T> value, 
   // apply the carry to our thread's value
   if(carry)
   {
-    if(value)
+    if(result)
     {
-      value = binary_op(*carry, *value);
+      result = binary_op(*carry, *result);
     }
     else
     {
-      value = carry;
+      result = carry;
     }
   }
 
   // XXX this is not necessary if we put it in uninitialized_coop_optional_array's dtor
   synchronize(group);
 
-  return value;
+  return result;
 }
 
 

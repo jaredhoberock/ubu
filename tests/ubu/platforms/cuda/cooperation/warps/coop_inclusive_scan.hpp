@@ -109,7 +109,7 @@ void test_warp_like_inclusive_scan(int num_holes)
 
 void test_coop_inclusive_scan()
 {
-  for(int num_holes = 0; num_holes < ubu::cuda::warp_size; ++num_holes)
+  for(int num_holes = 0; num_holes <= ubu::cuda::warp_size; ++num_holes)
   {
     test_warp_like_inclusive_scan(num_holes);
   }

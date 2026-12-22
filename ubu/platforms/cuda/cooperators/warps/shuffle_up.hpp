@@ -3,8 +3,10 @@
 #include "../../../../detail/prologue.hpp"
 
 #include "../../../../utilities/integrals/ceil_div.hpp"
+#include "coop_ballot.hpp"
 #include "warp_like.hpp"
 #include <concepts>
+#include <cstdint>
 #include <optional>
 #include <type_traits>
 
@@ -40,9 +42,9 @@ constexpr T shuffle_up(W, int offset, const T& x)
 
 
 // this overload seems pointless, because std::optional<T> is trivially copyable
-// however, including this overload actually seems to cause shuffle_up to use
-// fewer registers, perhaps because shuffling the optional's valid bit is cheaper than
-// shuffling a full word, maybe because __shfl_up_sync can be implemented with __ballot_sync
+// however, it shuffles only the optional's value: a ballot says which threads have one,
+// which is cheaper than shuffling the optional's valid bit
+// precondition: 0 <= offset < warp_size
 template<warp_like W, class T>
   requires std::is_trivially_copy_constructible_v<T>
 constexpr std::optional<T> shuffle_up(W self, int offset, const std::optional<T>& x)
@@ -64,8 +66,14 @@ constexpr std::optional<T> shuffle_up(W self, int offset, const std::optional<T>
 
   u.value = shuffle_up(self, offset, u.value);
 
-  // communicate whether or not the value we received came from a valid object
-  bool is_valid = __shfl_up_sync(warp_mask, x.has_value(), offset);
+  // every thread learns which threads of the warp have a value
+  std::uint32_t has_value = coop_ballot(self, x.has_value());
+
+  // a thread with no thread offset before it receives from itself
+  int source = id(self) < offset ? id(self) : id(self) - offset;
+
+  // whether or not the value we received came from a valid object
+  bool is_valid = (has_value >> source) & 1;
 
   return is_valid ? std::make_optional(u.value) : std::nullopt;
 #else

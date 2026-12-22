@@ -145,13 +145,95 @@ void test_optionals(int num_holes)
 #endif
 }
 
+// for each of many warps, a word whose bit i says whether thread i of the warp has a value
+std::vector<std::uint32_t> choose_threads_with_values()
+{
+  std::vector<std::uint32_t> result = {0x00000000, 0xFFFFFFFF, 0x55555555, 0xAAAAAAAA, 0x0000FFFF, 0xFFFF0000, 0x80000001, 0x00018000};
+
+  for(int i = 0; i < 32; ++i)
+  {
+    // only thread i has a value, only thread i has none, the threads up to i have one, and the threads from i on have one
+    result.push_back(std::uint32_t(1) << i);
+    result.push_back(~(std::uint32_t(1) << i));
+    result.push_back(0xFFFFFFFF >> i);
+    result.push_back(0xFFFFFFFF << i);
+  }
+
+  std::mt19937 g;
+  for(int i = 0; i < 1000; ++i)
+  {
+    result.push_back(g());
+  }
+
+  return result;
+}
+
+// many warps scan at once, each with its own threads which have a value
+void test_optionals_of_many_warps()
+{
+#if defined(__CUDACC__)
+  using namespace ubu;
+
+  std::vector<std::uint32_t> h_has_value = choose_threads_with_values();
+  int num_warps = h_has_value.size();
+
+  device_vector<std::uint32_t> has_value(h_has_value.begin(), h_has_value.end());
+  std::span has_value_view(has_value.data(), has_value.size());
+
+  std::vector<affine> h_input = make_input(cuda::warp_size * num_warps);
+  device_vector<affine> input(h_input.begin(), h_input.end());
+  std::span input_view(input.data(), input.size());
+
+  device_vector<std::optional<affine>> result(cuda::warp_size * num_warps);
+  std::span result_view(result.data(), result.size());
+
+  bulk_execute(cuda::device_executor(), ubu::int2(cuda::warp_size, num_warps), [=](ubu::int2 coord)
+  {
+    cuda::warp_workspace workspace;
+    basic_cooperator warp(coord.x, cuda::warp_size, workspace);
+
+    int i = coord.y * cuda::warp_size + coord.x;
+
+    std::optional<affine> value;
+    if((has_value_view[coord.y] >> coord.x) & 1)
+    {
+      value = input_view[i];
+    }
+
+    result_view[i] = coop_inclusive_scan(warp, value, then{});
+  });
+
+  for(int w = 0; w < num_warps; ++w)
+  {
+    std::optional<affine> accumulated;
+    for(int lane = 0; lane < cuda::warp_size; ++lane)
+    {
+      int i = w * cuda::warp_size + lane;
+
+      if((h_has_value[w] >> lane) & 1)
+      {
+        accumulated = accumulated ? then{}(*accumulated, h_input[i]) : h_input[i];
+      }
+
+      if(result[i] != accumulated)
+      {
+        std::cerr << "test_optionals_of_many_warps() failed at thread " << lane << " of a warp whose threads with a value are " << std::hex << h_has_value[w] << std::endl;
+        assert(false);
+      }
+    }
+  }
+#endif
+}
+
 void test_coop_inclusive_scan_in_order()
 {
   test_values();
 
-  for(int num_holes = 0; num_holes < ubu::cuda::warp_size; ++num_holes)
+  for(int num_holes = 0; num_holes <= ubu::cuda::warp_size; ++num_holes)
   {
     test_optionals(num_holes);
   }
+
+  test_optionals_of_many_warps();
 }
 
