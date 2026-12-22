@@ -2,6 +2,8 @@
 
 Ubu is a header-only C++20 library for writing parallel algorithms, primarily for NVIDIA GPUs.
 
+The goal is to be as fast as [CUB](https://github.com/NVIDIA/cccl) with very compact and readable code. What CUB hard-codes with loops, Ubu aims to achieve with tensor compositions.
+
 The library has three main kinds of components:
 
 * **Executors** execute functions on the current thread, on a new thread, or on the threads of a GPU kernel.
@@ -12,7 +14,7 @@ The library has three main kinds of components:
 
 Add the root of this repository to the include path and include `<ubu/ubu.hpp>`.
 
-GPU programs require the Circle compiler and the CUDA Toolkit:
+GPU programs require the [Circle](https://www.circle-lang.org/) compiler and the CUDA Toolkit:
 
     $ circle --cuda-path=/usr/local/cuda -std=c++20 -I<path to ubu> -I/usr/local/cuda/include -sm_75 hello_world.cpp -lstdc++ -lpthread -o hello_world
 
@@ -175,6 +177,97 @@ int main()
 
     $ ./sum
     sum: 1048576
+
+# Performance
+
+This inclusive scan from [tests/zippyness/inclusive_scan_after](tests/zippyness/inclusive_scan_after/inclusive_scan_after.cpp) uses the same decoupled look-back algorithm as `cub::DeviceScan`. A layout divides the input into a tile for each block and a column for each thread, and the kernel is a short sequence of collectives:
+
+```cpp
+// postcondition: is_injective(result)
+constexpr ubu::layout_of_rank<3> auto layout_for_scan(std::size_t n)
+{
+  using namespace ubu;
+
+  // these parameters have been tuned for sm_80 on RTX 3070
+  auto num_elements_per_thread = 17_c;
+  auto num_threads_per_block = 128_c;
+
+  auto tile_size = num_elements_per_thread * num_threads_per_block;
+  auto num_blocks = ceil_div(n, tile_size);
+
+  std::tuple shape(num_elements_per_thread, num_threads_per_block, num_blocks);
+
+  return strided_layout(shape);
+}
+
+template<ubu::sized_vector_like I, ubu::sized_vector_like R, class BinaryFunction>
+ubu::cuda::event inclusive_scan_after(ubu::cuda::device_executor gpu, ubu::cuda::device_allocator<std::byte> alloc, const ubu::cuda::event& before, I input, R result, ubu::tensor_element_t<I> init, BinaryFunction op)
+{
+  using namespace ubu;
+  using T = tensor_element_t<I>;
+
+  // arrange the input and result into 3D tensors
+  layout_of_rank<3> auto layout = layout_for_scan(std::size(input));
+  tensor_of_rank<3> auto input_tiles  = compose(input, layout);
+  tensor_of_rank<3> auto result_tiles = compose(result, layout);
+
+  // configure kernel launch
+  auto [max_num_elements_per_thread, block_size, num_blocks] = shape(layout);
+  auto tile_size = max_num_elements_per_thread * block_size;
+
+  std::pair shape(block_size, num_blocks);
+  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(sizeof(T) * tile_size), cuda::dynamic_size_in_bytes_of_lookback_array<T>(num_blocks));
+
+  return bulk_execute_with_workspace_after(gpu, alloc,
+                                           before,
+                                           shape, workspace_shape,
+                                           [=](ubu::int2 coord, auto workspace)
+  {
+    basic_cooperator grid(coord, shape, workspace);
+
+    // this array implements the Merrill-Garland 2016 "decoupled lookback" algorithm
+    cuda::lookback_array tile_sums(grid, num_blocks, init);
+
+    auto [block, block_idx] = subgroup_and_id(grid);
+
+    // tiles of the input and result are two-dimensional
+    matrix auto input_mtx  = slice(input_tiles, std::tuple(_, _, block_idx));
+    matrix auto result_mtx = slice(result_tiles, std::tuple(_, _, block_idx));
+
+    // cooperatively load and sequentially scan each thread's column of the input
+    inplace_vector thread_values = coop_load_columns(block, input_mtx);
+    inplace_inclusive_scan(thread_values, op);
+
+    // scan across the block to compute each thread's carry-in and the sum of the tile
+    auto [thread_carry_in, tile_sum] = coop_exclusive_scan_and_fold(block, thread_values.maybe_back(), op);
+
+    // warp 0 stores the tile sum and loads the tile's carry-in; broadcast back from lane 0
+    std::optional tile_carry_in = invoke_in_subgroup_and_broadcast(block, 0, 0, [&](auto warp_0)
+    {
+      return tile_sums.coop_store_sum_and_load_carry_in(warp_0, block_idx, tile_sum, op);
+    });
+
+    // accumulate the tile's carry-in into each thread's carry-in
+    thread_carry_in = maybe_add(tile_carry_in, thread_carry_in, op);
+
+    // accumulate the thread's carry-in
+    inplace_transform(hide(thread_values, not thread_carry_in), [&](auto value)
+    {
+      return op(*thread_carry_in, value);
+    });
+
+    // store each thread's column of the result
+    coop_store_columns(block, thread_values, result_mtx);
+  });
+}
+```
+
+Scanning 193 million `int`s on an RTX A5000:
+
+| | GB/s | % of peak memory bandwidth |
+|-|-|-|
+| `inclusive_scan_after` | 663 | 88.4 |
+| `cub::DeviceScan::InclusiveScanInit` (CUB 3.5) | 671 | 89.5 |
 
 # Tests
 
