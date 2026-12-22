@@ -59,14 +59,6 @@ class identity_layout : public view_base
       return all(std::forward<A>(a));
     }
 
-    template<class B>
-      requires composable<identity_layout,B&&>
-    constexpr view auto compose(B&& b) const
-    {
-      // XXX the fact that we don't consider our shape and shape(b) is a little concerning
-      return all(std::forward<B>(b));
-    }
-
     template<slicer_for<S> K>
     constexpr layout auto slice(K katana) const
     {

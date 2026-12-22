@@ -102,6 +102,37 @@ void test_reshape()
   }
 
   {
+    // test a window of a vector that is not a span: the elements past the window's last do not exist
+
+    // the first five elements of a zip
+    auto window = trim(zip(vector, vector), 5);
+
+    ubu::int2 shape(4,2);
+
+    auto matrix = reshape(window, shape);
+
+    assert(shape == ubu::shape(matrix));
+
+    for(auto coord : lattice(shape))
+    {
+      int number = coord.x + 4 * coord.y;
+
+      if(number < 5)
+      {
+        assert(element_exists(matrix, coord));
+
+        auto [first, second] = matrix[coord];
+        assert(number == first);
+        assert(number == second);
+      }
+      else
+      {
+        assert(not element_exists(matrix, coord));
+      }
+    }
+  }
+
+  {
     // test that an element can be assigned through the result
 
     std::vector<int> zeros(6, 0);

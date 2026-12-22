@@ -1,11 +1,15 @@
 #include <cassert>
 #include <ubu/tensors/concepts/tensor.hpp>
 #include <ubu/tensors/coordinates/point.hpp>
+#include <ubu/tensors/element_exists.hpp>
+#include <ubu/tensors/shapes/shape.hpp>
 #include <ubu/tensors/concepts/view.hpp>
 #include <ubu/tensors/iterators.hpp>
+#include <ubu/tensors/views/compose.hpp>
 #include <ubu/tensors/views/lattice.hpp>
 #include <ubu/tensors/views/layouts/concepts/layout.hpp>
 #include <ubu/tensors/views/layouts/identity_layout.hpp>
+#include <ubu/tensors/views/layouts/offset.hpp>
 #include <ubu/tensors/views/slices/slice.hpp>
 #include <ranges>
 #include <tuple>
@@ -91,5 +95,22 @@ void test_identity_layout()
     static_assert(tensor<type>);
     static_assert(view<type>);
     static_assert(layout<type>);
+  }
+
+  {
+    // test a composition with another layout: an element exists only if the identity_layout has it
+
+    identity_layout l(5);
+
+    // the coordinates 4, 5, 6
+    auto result = compose(l, offset(identity_layout(3), 4));
+
+    assert(3 == shape(result));
+
+    assert(element_exists(result, 0));
+    assert(not element_exists(result, 1));
+    assert(not element_exists(result, 2));
+
+    assert(4 == result[0]);
   }
 }

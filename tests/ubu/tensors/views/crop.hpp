@@ -248,6 +248,28 @@ void test_crop()
   }
 
   {
+    // test a window of a window of a vector that is not a span
+
+    std::span vector(numbers.data(), numbers.size());
+
+    // the first five elements of a zip
+    auto window = crop(zip(vector, vector), 0, 5);
+
+    // the window's last two elements are past the first window's
+    auto result = crop(window, 4, 3);
+
+    assert(3 == shape(result));
+
+    assert(element_exists(result, 0));
+    assert(not element_exists(result, 1));
+    assert(not element_exists(result, 2));
+
+    auto [first, second] = result[0];
+    assert(4 == first);
+    assert(4 == second);
+  }
+
+  {
     // test that the window of a span counts its elements with an integer of the shape's kind
 
     std::span vector(numbers.data(), numbers.size());
