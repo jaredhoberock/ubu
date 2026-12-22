@@ -3,6 +3,7 @@
 #include "prologue.hpp"
 #include "reflection/is_device.hpp"
 #include <atomic>
+#include <cstdint>
 #include <nv/target>
 #include <type_traits>
 
@@ -176,6 +177,25 @@ inline void store_relaxed(volatile T* ptr, T value)
     // XXX circle emits an LLVM ERROR : cannot select on this alternative to the above:
     std::atomic_ref(*ptr).store(value, std::memory_order_relaxed);
   ))
+}
+
+
+// adds value to *ptr with memory order relaxed
+// on a device, the addition is atomic among the threads of the GPU
+//
+// XXX on a device, circle compiles std::atomic_ref::fetch_add into an addition which is atomic across the system,
+//     which costs more than this
+inline void add_relaxed(std::uint32_t* ptr, std::uint32_t value)
+{
+  if UBU_TARGET(ubu::detail::is_device())
+  {
+    std::uint32_t old;
+    asm volatile("atom.add.relaxed.gpu.u32 %0,[%1],%2;" : "=r"(old) : "l"(ptr), "r"(value) : "memory");
+  }
+  else
+  {
+    std::atomic_ref(*ptr).fetch_add(value, std::memory_order_relaxed);
+  }
 }
 
 

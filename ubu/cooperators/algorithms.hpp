@@ -2,6 +2,7 @@
 
 #include "../detail/prologue.hpp"
 
+#include "algorithms/coop_accumulate_by_coord.hpp"
 #include "algorithms/coop_copy.hpp"
 #include "algorithms/coop_exclusive_scan.hpp"
 #include "algorithms/coop_exclusive_scan_and_fold.hpp"
