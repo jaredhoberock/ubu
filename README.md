@@ -10,18 +10,6 @@ The library has three main kinds of components:
 * **Tensors** are multidimensional arrays. Most tensors are non-owning views, such as a matrix view of a vector, a row of a matrix, or a lazy transformation of another tensor. A *layout* maps the coordinates of a tensor to the locations of its elements, which makes it easy to run the same algorithm with different memory access patterns.
 * **Cooperators** are groups of threads which execute together, such as the warps, blocks, and grid of a CUDA kernel. A *collective* is a function such as `coop_reduce` that the threads of a group call together to compute a result.
 
-# Building
-
-Add the root of this repository to the include path and include `<ubu/ubu.hpp>`.
-
-GPU programs require the [Circle](https://www.circle-lang.org/) compiler and the CUDA Toolkit:
-
-    $ circle --cuda-path=/usr/local/cuda -std=c++20 -I<path to ubu> -I/usr/local/cuda/include -sm_75 hello_world.cpp -lstdc++ -lpthread -o hello_world
-
-CPU-only programs can also be built with Clang:
-
-    $ clang -std=c++20 -I<path to ubu> -I/usr/local/cuda/include matrix.cpp -lstdc++ -lpthread -L/usr/local/cuda/lib64 -lcudart -o matrix
-
 # Hello, world
 
 `bulk_execute` invokes a function once for each coordinate of a shape. With a GPU executor, each invocation runs on a different GPU thread:
@@ -274,3 +262,15 @@ Scanning 193 million `int`s on an RTX A5000:
 # Tests
 
 See [tests/README.md](tests/README.md).
+
+# Building
+
+Add the root of this repository to the include path and include `<ubu/ubu.hpp>`.
+
+GPU programs require the [Circle](https://www.circle-lang.org/) compiler and the CUDA Toolkit:
+
+    $ circle --cuda-path=/usr/local/cuda -std=c++20 -I<path to ubu> -I/usr/local/cuda/include -sm_75 hello_world.cpp -lstdc++ -lpthread -o hello_world
+
+CPU-only programs can also be built with Clang:
+
+    $ clang -std=c++20 -I<path to ubu> -I/usr/local/cuda/include matrix.cpp -lstdc++ -lpthread -L/usr/local/cuda/lib64 -lcudart -o matrix
