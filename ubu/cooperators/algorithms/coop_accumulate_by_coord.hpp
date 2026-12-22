@@ -34,6 +34,16 @@ namespace ubu
 //
 // XXX destination's elements are std::uint32_t because that is the one type detail::add_relaxed adds
 //
+// XXX TODO destination is required to be a span, so each coordinate is only an index into it
+//          destination ought to be any tensor whose elements have addresses, and then a coordinate may have any rank
+//          before that, in_domain needs to say that a negative index has no element:
+//          element_exists says index -1 of a span whose size is a signed integer has an element
+//          the conversion of each coordinate to std::size_t below is all that keeps such an index out of destination
+//
+// XXX values and coords are two tensors of one shape, and each may hold a copy of the same state, such as a layout
+//     if that ever costs a kernel registers, another option is a single input of pairs of a value and its coordinate,
+//     or a single input and a function which returns such a pair
+//
 // precondition:
 //   * destination does not overlap any thread's values or coords
 //   * every thread of self reaches the memory of destination
