@@ -3,12 +3,8 @@
 #include "../../detail/prologue.hpp"
 #include "../../places/memory/pointers/reinterpret_pointer.hpp"
 #include "../../tensors/coordinates/traits/default_coordinate.hpp"
-#include "../../tensors/traits/tensor_element.hpp"
-#include "../../tensors/traits/tensor_size.hpp"
 #include "../../tensors/vectors/fancy_span.hpp"
-#include "../../tensors/vectors/sized_vector_like.hpp"
 #include "../../utilities/integrals/integral_like.hpp"
-#include "../algorithms/coop_copy.hpp"
 #include "../concepts/allocating_cooperator.hpp"
 #include "../primitives/coop_alloca.hpp"
 #include "../primitives/coop_dealloca.hpp"
@@ -36,14 +32,6 @@ class uninitialized_coop_array
         size_{size},
         data_{reinterpret_pointer<T>(coop_alloca(self_, size_ * sizeof(T)))}
     {}
-
-    template<sized_vector_like V>
-      requires std::constructible_from<T,tensor_element_t<V>>
-    constexpr uninitialized_coop_array(C& self, V source)
-      : uninitialized_coop_array(self, source.size())
-    {
-      coop_copy(self, source, all());
-    }
 
     constexpr ~uninitialized_coop_array()
     {
@@ -119,9 +107,6 @@ class uninitialized_coop_array
     [[no_unique_address]] S size_;
     pointer data_;
 };
-
-template<allocating_cooperator C, sized_vector_like V>
-uninitialized_coop_array(C,V) -> uninitialized_coop_array<tensor_element_t<V>,C,tensor_size_t<V>>;
 
 } // end ubu
 
