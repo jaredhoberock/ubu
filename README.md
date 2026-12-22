@@ -180,7 +180,9 @@ int main()
 
 # Performance
 
-This inclusive scan from [tests/zippyness/inclusive_scan_after](tests/zippyness/inclusive_scan_after/inclusive_scan_after.cpp) uses the same decoupled look-back algorithm as `cub::DeviceScan`. A layout divides the input into a tile for each block and a column for each thread, and the kernel is a short sequence of collectives:
+This inclusive scan from [tests/zippyness/inclusive_scan_after](tests/zippyness/inclusive_scan_after/inclusive_scan_after.cpp) uses the same decoupled look-back algorithm as `cub::DeviceScan`.
+
+A scan is not usually thought of as a three-dimensional problem. But a layout can fold the linear input into a 3D tensor: elements per thread, by threads per block, by blocks. Mapping that tensor onto the hierarchy of the GPU yields an efficient traversal of memory. Each block takes a 2D slice of the tensor, a tile which is contiguous in memory, and loads and stores it cooperatively. Each thread takes a column of its block's tile and scans it sequentially. The kernel is a short sequence of collectives:
 
 ```cpp
 // postcondition: is_injective(result)
