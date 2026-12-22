@@ -8,12 +8,10 @@
 #include "../concepts/allocating_cooperator.hpp"
 #include "../primitives/coop_alloca.hpp"
 #include "../primitives/coop_dealloca.hpp"
-#include "../primitives/synchronize_and_count.hpp"
 #include "../traits/cooperator_pointer.hpp"
 #include "../traits/cooperator_size.hpp"
 #include <concepts>
 #include <cstddef>
-#include <optional>
 #include <memory>
 
 namespace ubu
@@ -65,36 +63,6 @@ class uninitialized_coop_array
     constexpr decltype(auto) construct_at(I i, Args&&... args)
     {
       return *std::construct_at(&data_[i], std::forward<Args>(args)...);
-    }
-
-    template<std::integral I>
-    constexpr S assign_and_count(C& self, I i, std::optional<T> value)
-    {
-      if(value)
-      {
-        operator[](i) = *value;
-      }
-
-      return synchronize_and_count(self, value.has_value());
-    }
-
-    template<std::integral I>
-    constexpr S assign_if_valid_index_and_count(C& self, I i, std::optional<T> value)
-    {
-      return assign_and_count(self, i, i < size() ? value : std::nullopt);
-    }
-
-    template<std::integral I>
-    constexpr std::optional<T> shuffle_if_valid_index(C& self, I dest_idx, std::optional<T> value)
-    {
-      std::optional<T> result;
-
-      if(id(self) < assign_if_valid_index_and_count(self, dest_idx, value))
-      {
-        result = operator[](id(self));
-      }
-
-      return result;
     }
 
     constexpr pointer data() const

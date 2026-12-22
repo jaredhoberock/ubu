@@ -34,10 +34,10 @@ namespace ubu::cuda
 template<class T>
 constexpr std::pair<std::size_t,std::size_t> dynamic_size_in_bytes_of_coop_exclusive_scan(std::size_t block_size, std::size_t num_blocks)
 {
-  // a block holds a value for each thread of a warp while it reduces, and a sum for each of its warps while it scans
+  // a block holds an optional sum for each of its warps while it reduces, and a sum for each of its warps while it scans
   // the two are not allocated at once
   std::size_t num_warps = ceil_div(block_size, std::size_t(warp_size));
-  std::size_t block_size_in_bytes = dynamic_size_in_bytes_of_coop_alloca(std::max(std::size_t(warp_size), num_warps) * sizeof(T));
+  std::size_t block_size_in_bytes = dynamic_size_in_bytes_of_coop_alloca(num_warps * sizeof(std::optional<T>));
 
   // the grid holds the sum of each block
   std::size_t grid_size_in_bytes = dynamic_size_in_bytes_of_coop_alloca(num_blocks * sizeof(T));

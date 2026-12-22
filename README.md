@@ -138,8 +138,9 @@ int main()
 
   // collectives communicate through a workspace
   // each block gets shared memory and the grid gets global memory
-  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(sizeof(int) * cuda::warp_size),
-                            dynamic_size_in_bytes_of_coop_alloca(sizeof(int) * grid_shape.x));
+  // coop_reduce needs a std::optional<int> for each warp of a block and for each block of the grid
+  std::pair workspace_shape(dynamic_size_in_bytes_of_coop_alloca(sizeof(std::optional<int>) * (grid_shape.x / cuda::warp_size)),
+                            dynamic_size_in_bytes_of_coop_alloca(sizeof(std::optional<int>) * grid_shape.y));
 
   bulk_execute_with_workspace(gpu, cuda::device_allocator<std::byte>(), grid_shape, workspace_shape, [=](ubu::int2 coord, auto workspace)
   {
