@@ -95,11 +95,16 @@ struct dispatch_inclusive_scan
   {
     T result = init;
 
-    for(int i = 0; i < size(source); ++i)
+    // each position of source's shape is visited, as reduce visits them, instead of counting up to size(source):
+    // counting up to the size was measured to keep a source which a kernel holds in registers in its local memory
+    for(int i = 0; i < shape(source); ++i)
     {
-      // source[i] is read before destination[i] is written, so the two may be the same element
-      result = binary_op(result, source[i]);
-      destination[i] = result;
+      if(element_exists(source, i))
+      {
+        // source[i] is read before destination[i] is written, so the two may be the same element
+        result = binary_op(result, source[i]);
+        destination[i] = result;
+      }
     }
 
     return result;
