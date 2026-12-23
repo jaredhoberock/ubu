@@ -1,5 +1,6 @@
 #include <ubu/utilities/constant.hpp>
 #include <ubu/utilities/integrals/bounded.hpp>
+#include <ubu/utilities/integrals/integral_like.hpp>
 #include <functional>
 #include <iostream>
 
@@ -257,6 +258,31 @@ void test_bounded()
 
     static_assert(expected == result);
     static_assert(std::same_as<decltype(expected), decltype(result)>);
+  }
+
+  // a bounded whose bound is one is an integer, and its modulus is a bounded whose bound is zero
+  {
+    static_assert(integral_like<bounded<1>>);
+
+    constexpr bounded<1> lhs = 1;
+    constexpr bounded<1> rhs = 1;
+    constexpr bounded<0> expected = 1 % 1;
+    constexpr auto result = lhs % rhs;
+
+    static_assert(expected == result);
+    static_assert(std::same_as<decltype(expected), decltype(result)>);
+  }
+
+  // int % bounded, where the bound is one
+  {
+    test_operation_with_normal_integer<3,1>(std::modulus());
+  }
+
+  // there is no modulus with a bounded whose bound is zero: both operands convert to plain integers
+  {
+    static_assert(integral_like<bounded<0>>);
+    static_assert(std::same_as<int, decltype(1 % bounded<0>())>);
+    static_assert(std::same_as<int, decltype(1_c % bounded<0>())>);
   }
 }
 

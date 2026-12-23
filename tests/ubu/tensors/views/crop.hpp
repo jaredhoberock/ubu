@@ -187,6 +187,24 @@ void test_crop()
   }
 
   {
+    // test a window whose constant shape is one
+
+    std::span vector(numbers.data(), numbers.size());
+
+    auto result = crop(vector, 3, 1_c);
+
+    static_assert(span_like<decltype(result)>);
+    static_assert(constant_shaped<decltype(result)>);
+
+    assert(1 == shape(result));
+    assert(1 == result.size());
+    assert(3 == result[0]);
+
+    // past the last element of the span, the window has no element
+    assert(0 == crop(vector, 12, 1_c).size());
+  }
+
+  {
     // test a window whose shape is a bounded integer, which reaches past the last element of a span
 
     std::span vector(numbers.data(), numbers.size());

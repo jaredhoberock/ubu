@@ -91,10 +91,13 @@ struct bounded
     return value >> rhs;
   }
 
-  // modulus with a bounded yields a bounded
-  friend constexpr bounded<bound-1> operator%(value_type lhs, bounded rhs) noexcept
+  // modulus with a bounded yields a bounded whose bound is one smaller
+  // there is no modulus with a bounded whose bound is zero
+  // the return type is deduced because a declaration which names bounded<b - 1> is an error when b is zero
+  friend constexpr auto operator%(value_type lhs, bounded rhs) noexcept
+    requires (b > 0)
   {
-    return {lhs % rhs.value};
+    return bounded<b - 1>(lhs % rhs.value);
   }
 
   // binary operators against a bounded
@@ -183,9 +186,10 @@ struct bounded
   }
 
   template<std::integral auto c>
-  friend constexpr bounded<b - 1> operator%(constant<c>, bounded rhs) noexcept
+    requires (b > 0)
+  friend constexpr auto operator%(constant<c>, bounded rhs) noexcept
   {
-    return {c % rhs.value};
+    return bounded<b - 1>(c % rhs.value);
   }
 };
 
