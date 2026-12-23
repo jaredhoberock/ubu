@@ -5,7 +5,7 @@
 #include "../../utilities/constant.hpp"
 #include "../../utilities/integrals/bounded.hpp"
 #include "../element_exists.hpp"
-#include "../traits/tensor_element.hpp"
+#include "../traits/tensor_reference.hpp"
 #include "inplace_vector.hpp"
 #include "vector_like.hpp"
 #include <bit>
@@ -140,7 +140,7 @@ class inplace_masked_vector
     // returns where the store stopped: the position of the first element which was not stored,
     // or capacity() when every element was stored; and the number of elements stored
     template<vector_like V>
-      requires std::convertible_to<T,ubu::tensor_element_t<V>>
+      requires std::is_assignable_v<tensor_reference_t<V>, const T&>
     constexpr std::pair<int,int> store(V dst) const
     {
       int first_not_stored = capacity();

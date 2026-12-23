@@ -19,8 +19,9 @@
 #include "../../../../tensors/matrices/matrix.hpp"
 #include "../../../../tensors/shapes/shape.hpp"
 #include "../../../../tensors/traits/tensor_element.hpp"
+#include "../../../../tensors/traits/tensor_reference.hpp"
 #include "../../../../tensors/vectors/inplace_masked_vector.hpp"
-#include "../../../../tensors/vectors/span_like.hpp"
+#include "../../../../tensors/vectors/sized_vector_like.hpp"
 #include "../../../../tensors/vectors/vector_like.hpp"
 #include "../../../../tensors/views/compose.hpp"
 #include "../../../../tensors/views/crop.hpp"
@@ -93,8 +94,8 @@ constexpr std::pair<std::size_t,std::size_t> dynamic_size_in_bytes_of_coop_copy_
 // the blocks of grid take tiles of source in turn: block b takes tiles b, b + subgroup_count(grid), and so on
 // a tile has a column of grainsize consecutive elements for each thread of a block
 //
-// the destination is required to be a contiguous span of memory because coop_store_ragged_columns requires one
-// XXX TODO when coop_store_ragged_columns takes other destinations, this function ought to as well
+// a destination which is a contiguous span of memory is stored to cooperatively, through a stage in each block's workspace
+// any other destination is stored to by each thread, which stores the elements it holds
 //
 // precondition:
 //   * every element of source exists
@@ -103,7 +104,7 @@ constexpr std::pair<std::size_t,std::size_t> dynamic_size_in_bytes_of_coop_copy_
 //   * the size of each block of grid is a multiple of 32
 //   * the workspace of each block of grid and the workspace of grid have the numbers of bytes
 //     dynamic_size_in_bytes_of_coop_copy_if returns for the same grainsize
-template<cooperative_grid_like G, vector_like S, span_like D, class P, int N = default_coop_copy_if_grainsize_v<tensor_element_t<S>>>
+template<cooperative_grid_like G, vector_like S, sized_vector_like D, class P, int N = default_coop_copy_if_grainsize_v<tensor_element_t<S>>>
   requires (allocating_cooperator<G>
             and hierarchical_cooperator<G>
             and block_like<child_cooperator_t<G>>
@@ -114,7 +115,7 @@ template<cooperative_grid_like G, vector_like S, span_like D, class P, int N = d
             and std::is_trivially_copy_constructible_v<tensor_element_t<S>>
             and std::is_trivially_destructible_v<tensor_element_t<S>>
             and std::is_copy_assignable_v<tensor_element_t<S>>
-            and std::convertible_to<tensor_element_t<S>,tensor_element_t<D>>)
+            and std::is_assignable_v<tensor_reference_t<D>, const tensor_element_t<S>&>)
 [[gnu::always_inline]] constexpr std::pair<std::size_t,std::size_t> coop_copy_if(G grid, S source, D destination, P pred, constant<N> grainsize = {})
 {
   auto [block, block_idx] = subgroup_and_id(grid);
@@ -127,7 +128,7 @@ template<cooperative_grid_like G, vector_like S, span_like D, class P, int N = d
   tensor_of_rank<3> auto input_tiles = compose(source, layout);
 
   // destination has room for this many elements
-  const std::uint32_t room = smaller(destination.size(), 0xFFFFFFFF_c);
+  const std::uint32_t room = smaller(size(destination), 0xFFFFFFFF_c);
 
   // the position in source of the first element which satisfies pred and has no room, when there is one
   uninitialized_coop_array<std::uint32_t,G> first_without_room(grid, 1);
@@ -161,7 +162,7 @@ template<cooperative_grid_like G, vector_like S, span_like D, class P, int N = d
     });
 
     // the tile's part of destination begins after the elements of the tiles before it, and ends where destination does
-    span_like auto tile_destination = crop(destination, tile_carry_in, tile_sum);
+    vector_like auto tile_destination = crop(destination, tile_carry_in, tile_sum);
 
     // cooperatively store each thread's column of the tile, after the columns of the threads before it
     // in is the position in the thread's column of its first element which was not stored

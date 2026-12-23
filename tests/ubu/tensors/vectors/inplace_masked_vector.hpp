@@ -289,6 +289,57 @@ void test_inplace_masked_vector()
     assert(0 == num_stored);
   }
 
+  {
+    // test store to a destination which discards what it is assigned
+    // the store stops where it would in a destination which keeps its elements
+
+    std::array<int,4> numbers = {7, 13, 42, 66};
+    std::array<bool,4> truths = {true, false, true, true};
+
+    inplace_vector<int,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    {
+      auto [first_not_stored, num_stored] = vec.store(discard(3));
+
+      assert(4 == first_not_stored);
+      assert(3 == num_stored);
+    }
+
+    {
+      auto [first_not_stored, num_stored] = vec.store(discard(2));
+
+      assert(3 == first_not_stored);
+      assert(2 == num_stored);
+    }
+  }
+
+  {
+    // test store to a destination which is not a span of memory, and whose elements are not the vector's
+    // each element of the destination keeps the second part of the pair it is assigned
+
+    std::array<std::pair<int,int>,4> numbers = {std::pair(0,7), std::pair(1,13), std::pair(2,42), std::pair(3,66)};
+    std::array<bool,4> truths = {false, true, false, true};
+
+    inplace_vector<std::pair<int,int>,4> elements(from_vector_like, std::span(numbers));
+    inplace_vector<bool,4> flags(from_vector_like, std::span(truths));
+
+    inplace_masked_vector vec(elements, flags);
+
+    std::array<int,4> destination = {-1, -1, -1, -1};
+    auto [first_not_stored, num_stored] = vec.store(zip(discard(4), std::span(destination)));
+
+    assert(13 == destination[0]);
+    assert(66 == destination[1]);
+    assert(-1 == destination[2]);
+    assert(-1 == destination[3]);
+
+    assert(4 == first_not_stored);
+    assert(2 == num_stored);
+  }
+
   // only an inplace_vector which is going away may be consumed by filter
   static_assert(has_filter<inplace_vector<int,4>&&, bool (*)(int)>);
   static_assert(not has_filter<inplace_vector<int,4>&, bool (*)(int)>);

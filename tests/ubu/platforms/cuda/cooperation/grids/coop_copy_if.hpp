@@ -23,15 +23,30 @@ constexpr std::uint32_t mix(std::uint32_t x)
   return x;
 }
 
+// the part of an element of a source which the test's predicate is asked of:
+// the element itself, or the second part of an element which is a pair
+template<class T>
+constexpr T value_of(T x)
+{
+  return x;
+}
+
+template<class P, class T>
+constexpr T value_of(std::pair<P,T> x)
+{
+  return x.second;
+}
+
 // a grid of num_blocks blocks copies the elements x of n elements for which x % 3 < num_kept_of_3
 // into a destination with room for the given number of elements
 //
 // the grid's source is source_of(input), where input is a span of the n elements
+// the grid's destination is destination_of(output), where output is a span of the elements with room
 // grainsize is either nothing, for coop_copy_if's default, or a constant
 //
 // this checks the elements copied, the elements after the destination, and the two sizes each thread receives
-template<class T, ubu::integral_like B, class F, class... G>
-void test_coop_copy_if(int n, int room, int num_kept_of_3, B block_size, int num_blocks, F source_of, G... grainsize)
+template<class T, ubu::integral_like B, class F, class D, class... G>
+void test_coop_copy_if(int n, int room, int num_kept_of_3, B block_size, int num_blocks, F source_of, D destination_of, G... grainsize)
 {
 #if defined(__CUDACC__)
   using namespace ubu;
@@ -61,10 +76,11 @@ void test_coop_copy_if(int n, int room, int num_kept_of_3, B block_size, int num
   std::span num_copied_view(num_copied.data(), num_copied.size());
 
   auto source = source_of(input_view);
+  auto destination = destination_of(result_view);
 
-  auto pred = [=](T x)
+  auto pred = [=](const auto& x)
   {
-    return int(x % 3) < num_kept_of_3;
+    return int(value_of(x) % 3) < num_kept_of_3;
   };
 
   std::pair shape(block_size, num_blocks);
@@ -80,7 +96,7 @@ void test_coop_copy_if(int n, int room, int num_kept_of_3, B block_size, int num
   {
     basic_cooperator grid(coord, shape, workspace);
 
-    std::pair sizes = cuda::coop_copy_if(grid, source, result_view, pred, grainsize...);
+    std::pair sizes = cuda::coop_copy_if(grid, source, destination, pred, grainsize...);
 
     auto [block, block_idx] = subgroup_and_id(grid);
     int i = block_idx * block_size + id(block);
@@ -92,8 +108,10 @@ void test_coop_copy_if(int n, int room, int num_kept_of_3, B block_size, int num
   wait(after);
 
   // the expected result is std::copy_if of the source, read on the host, into a destination which can fill
+  // the host's destination is of the same kind as the grid's
   int source_size = ubu::shape(source);
   std::vector<T> expected(room + num_guards, guard);
+  auto expected_destination = destination_of(std::span(expected.data(), room));
   std::size_t expected_num_read = source_size;
   std::size_t expected_num_copied = 0;
   for(int i = 0; i < source_size; ++i)
@@ -106,7 +124,7 @@ void test_coop_copy_if(int n, int room, int num_kept_of_3, B block_size, int num
         break;
       }
 
-      expected[expected_num_copied++] = source[i];
+      expected_destination[expected_num_copied++] = source[i];
     }
   }
 
@@ -151,8 +169,8 @@ constexpr int grainsize_of(ubu::constant<N>)
 }
 
 // tests sizes around the multiples of a tile, with destinations which have room for everything kept and for less
-template<class T, ubu::integral_like B, class F, class... G>
-void test_coop_copy_if(B block_size, int num_blocks, F source_of, G... grainsize)
+template<class T, ubu::integral_like B, class F, class D, class... G>
+void test_coop_copy_if(B block_size, int num_blocks, F source_of, D destination_of, G... grainsize)
 {
   int tile_size = grainsize_of<T>(grainsize...) * block_size;
 
@@ -166,7 +184,7 @@ void test_coop_copy_if(B block_size, int num_blocks, F source_of, G... grainsize
       // room for every element, for exactly the elements kept, for one fewer, for half of them, and for none
       for(int room : {n, kept, std::max(0, kept - 1), kept / 2, 0})
       {
-        test_coop_copy_if<T>(n, room, num_kept_of_3, block_size, num_blocks, source_of, grainsize...);
+        test_coop_copy_if<T>(n, room, num_kept_of_3, block_size, num_blocks, source_of, destination_of, grainsize...);
       }
     }
   }
@@ -222,25 +240,54 @@ void test_coop_copy_if()
     return hide(input, false);
   };
 
+  // each element with its position, as a pair
+  auto with_positions = [](auto input)
+  {
+    return transform(enumerate(input), [](auto position_and_element)
+    {
+      auto [position, element] = position_and_element;
+      return std::pair<int,int>(position, element);
+    });
+  };
+
+  // a destination which keeps nothing
+  auto nothing_kept = [](auto output)
+  {
+    return discard(output.size());
+  };
+
+  // a destination whose element takes a pair, keeps the pair's second part, and discards the first
+  auto without_positions = [](auto output)
+  {
+    return zip(discard(output.size()), output);
+  };
+
   for(int num_blocks : {1, 2, 7})
   {
     // the default grainsize
-    test_coop_copy_if<int>(64_c, num_blocks, span);
-    test_coop_copy_if<std::uint64_t>(64_c, num_blocks, span);
+    test_coop_copy_if<int>(64_c, num_blocks, span, span);
+    test_coop_copy_if<std::uint64_t>(64_c, num_blocks, span, span);
 
     // an odd grainsize, an even grainsize, and a single element for each thread
-    test_coop_copy_if<int>(128_c, num_blocks, span, 5_c);
-    test_coop_copy_if<std::uint64_t>(64_c, num_blocks, span, 4_c);
-    test_coop_copy_if<int>(64_c, num_blocks, span, 1_c);
+    test_coop_copy_if<int>(128_c, num_blocks, span, span, 5_c);
+    test_coop_copy_if<std::uint64_t>(64_c, num_blocks, span, span, 4_c);
+    test_coop_copy_if<int>(64_c, num_blocks, span, span, 1_c);
 
     // a source which is not a span of memory
-    test_coop_copy_if<int>(64_c, num_blocks, view, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, view, span, 5_c);
 
     // sources which are not the input's span, each of whose elements exist
-    test_coop_copy_if<int>(64_c, num_blocks, two_parts, 5_c);
-    test_coop_copy_if<int>(64_c, num_blocks, changed, 5_c);
-    test_coop_copy_if<int>(64_c, num_blocks, first_half, 5_c);
-    test_coop_copy_if<int>(64_c, num_blocks, middle_half, 5_c);
-    test_coop_copy_if<int>(64_c, num_blocks, nothing_hidden, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, two_parts, span, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, changed, span, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, first_half, span, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, middle_half, span, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, nothing_hidden, span, 5_c);
+
+    // destinations which are not a span of memory: the output in two parts, and one which keeps nothing
+    test_coop_copy_if<int>(64_c, num_blocks, span, two_parts, 5_c);
+    test_coop_copy_if<int>(64_c, num_blocks, span, nothing_kept, 5_c);
+
+    // neither the source nor the destination is a span of memory, and their elements are of different types
+    test_coop_copy_if<int>(64_c, num_blocks, with_positions, without_positions, 5_c);
   }
 }

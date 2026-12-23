@@ -26,8 +26,10 @@ inline device_vector<int> make_coop_store_ragged_columns_input(int n)
 
 // each thread's column is the odd numbers of its column of the input, with holes where the even numbers were
 // the destination has room for no more than room of them
-template<int max_num_elements_per_thread>
-void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_block, int num_elements_per_block, int room)
+//
+// the block's destination is destination_of(output), where output is a span of the result's elements which have room
+template<int max_num_elements_per_thread, class F>
+void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_block, int num_elements_per_block, int room, F destination_of)
 {
 #if defined(__CUDACC__)
   using namespace ubu;
@@ -68,7 +70,7 @@ void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_b
     int this_column_size = this_column.element_count();
     auto [carry_in, sum] = coop_exclusive_scan_and_fold(block, std::optional(this_column_size), std::plus());
 
-    auto destination = result_view.first(std::min(sum.value_or(0), room));
+    auto destination = destination_of(result_view.first(std::min(sum.value_or(0), room)));
 
     auto [in, out] = coop_store_ragged_columns(block, this_column, carry_in.value_or(0), destination);
 
@@ -120,8 +122,10 @@ void test_coop_store_ragged_columns_of_inplace_masked_vector(int num_warps_per_b
 // each thread's column is the first few numbers of its column of a matrix of consecutive numbers
 // the number kept differs from thread to thread
 // the destination has room for no more than room of them
-template<int max_num_elements_per_thread>
-void test_coop_store_ragged_columns_of_inplace_vector(int num_warps_per_block, int room)
+//
+// the block's destination is destination_of(output), where output is a span of the result's elements which have room
+template<int max_num_elements_per_thread, class F>
+void test_coop_store_ragged_columns_of_inplace_vector(int num_warps_per_block, int room, F destination_of)
 {
 #if defined(__CUDACC__)
   using namespace ubu;
@@ -164,7 +168,7 @@ void test_coop_store_ragged_columns_of_inplace_vector(int num_warps_per_block, i
 
     auto [carry_in, sum] = coop_exclusive_scan_and_fold(block, std::optional(num_kept), std::plus());
 
-    auto destination = result_view.first(std::min(sum.value_or(0), room));
+    auto destination = destination_of(result_view.first(std::min(sum.value_or(0), room)));
 
     auto [in, out] = coop_store_ragged_columns(block, this_column, carry_in.value_or(0), destination);
 
@@ -210,6 +214,21 @@ void test_coop_store_ragged_columns_of_inplace_vector(int num_warps_per_block, i
 template<int max_num_elements_per_thread>
 void test_coop_store_ragged_columns()
 {
+  using namespace ubu;
+
+  // a destination which is a span of memory
+  auto span = [](auto output)
+  {
+    return output;
+  };
+
+  // the same elements in two parts, one after the other, which is not a span of memory
+  auto two_parts = [](auto output)
+  {
+    int half = output.size() / 2;
+    return concat(trim(output, half), drop(output, half));
+  };
+
   // this number was observed empirically for sm_60
   int max_smem_capacity = 24 * ubu::cuda::warp_size * 16;
 
@@ -226,7 +245,8 @@ void test_coop_store_ragged_columns()
       // test room for every element, for none, for one, and for some
       for(int room : {max_num_elements_per_thread * block_size, 0, 1, max_num_elements_per_thread * block_size / 5})
       {
-        test_coop_store_ragged_columns_of_inplace_vector<max_num_elements_per_thread>(num_warps_per_block, room);
+        test_coop_store_ragged_columns_of_inplace_vector<max_num_elements_per_thread>(num_warps_per_block, room, span);
+        test_coop_store_ragged_columns_of_inplace_vector<max_num_elements_per_thread>(num_warps_per_block, room, two_parts);
       }
     }
 
@@ -248,7 +268,8 @@ void test_coop_store_ragged_columns()
       // test room for every element, for none, for one, and for some
       for(int room : {num_elements_per_block, 0, 1, num_elements_per_block / 3})
       {
-        test_coop_store_ragged_columns_of_inplace_masked_vector<max_num_elements_per_thread>(num_warps_per_block, num_elements_per_block, room);
+        test_coop_store_ragged_columns_of_inplace_masked_vector<max_num_elements_per_thread>(num_warps_per_block, num_elements_per_block, room, span);
+        test_coop_store_ragged_columns_of_inplace_masked_vector<max_num_elements_per_thread>(num_warps_per_block, num_elements_per_block, room, two_parts);
       }
     }
   }

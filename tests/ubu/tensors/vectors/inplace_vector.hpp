@@ -4,6 +4,7 @@
 #include <span>
 #include <type_traits>
 #include <ubu/tensors/vectors/inplace_vector.hpp>
+#include <ubu/tensors/views/discard.hpp>
 #include <utility>
 
 void test_inplace_vector()
@@ -136,5 +137,28 @@ void test_inplace_vector()
 
     assert(4 == first_not_stored);
     assert(0 == num_stored);
+  }
+
+  {
+    // test store to a destination which discards what it is assigned
+    // the store stops where it would in a destination which keeps its elements
+
+    std::array<int,3> numbers = {7, 13, 42};
+
+    inplace_vector<int,4> vec(from_vector_like, std::span(numbers));
+
+    {
+      auto [first_not_stored, num_stored] = vec.store(discard(4));
+
+      assert(4 == first_not_stored);
+      assert(3 == num_stored);
+    }
+
+    {
+      auto [first_not_stored, num_stored] = vec.store(discard(2));
+
+      assert(2 == first_not_stored);
+      assert(2 == num_stored);
+    }
   }
 }

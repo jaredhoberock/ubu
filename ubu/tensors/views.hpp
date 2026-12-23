@@ -8,6 +8,7 @@
 #include "views/composed_view.hpp"
 #include "views/crop.hpp"
 #include "views/decompose.hpp"
+#include "views/discard.hpp"
 #include "views/domain.hpp"
 #include "views/drop.hpp"
 #include "views/elements.hpp"
