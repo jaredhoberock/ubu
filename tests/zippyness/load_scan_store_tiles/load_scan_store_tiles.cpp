@@ -27,27 +27,6 @@ constexpr void inplace_transform(V&& vec, Function f)
   }
 }
 
-// XXX this needs to require that vec is writeable or something
-template<ubu::sized_vector_like V, class BinaryFunction>
-constexpr void inplace_inclusive_scan(V&& vec, BinaryFunction f)
-{
-  // XXX this loop isn't quite right because element_exists(vec, 0) could be false
-  //     we would want to maintain a cumulative sum and check that each element exists before applying f
-  //     or at least remember the index of the previous element
-  // XXX alternatively, we should define sized_vector_like to mean that all elements [0, size()) exist
-
-  using namespace ubu;
-
-  #pragma unroll
-  for(int i = 1; i != shape(vec); ++i)
-  {
-    if(element_exists(vec, i))
-    {
-      vec[i] = f(vec[i-1], vec[i]);
-    }
-  }
-}
-
 // postcondition: is_injective(result)
 constexpr ubu::layout_of_rank<4> auto layout_for_scan(std::size_t n)
 {
