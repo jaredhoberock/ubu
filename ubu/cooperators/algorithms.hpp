@@ -12,6 +12,7 @@
 #include "algorithms/coop_load.hpp"
 #include "algorithms/coop_load_columns.hpp"
 #include "algorithms/coop_load_cyclic.hpp"
+#include "algorithms/coop_nth_key.hpp"
 #include "algorithms/coop_reduce.hpp"
 #include "algorithms/coop_store.hpp"
 #include "algorithms/coop_store_columns.hpp"

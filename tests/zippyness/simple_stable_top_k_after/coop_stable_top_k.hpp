@@ -1,14 +1,12 @@
 #pragma once
 
-// coop_stable_top_k finds the kth largest element a digit at a time with coop_count_keys and coop_exclusive_scan, and
+// coop_stable_top_k finds the kth largest element a digit at a time with coop_nth_key, and
 // copies the elements which win with cuda::coop_copy_if
 #include "digits.hpp"
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
-#include <ranges>
 #include <type_traits>
 #include <utility>
 #include <ubu/ubu.hpp>
@@ -37,8 +35,7 @@ constexpr std::size_t buffer_size_of_coop_stable_top_k(std::size_t n, std::size_
 template<class T>
 constexpr std::pair<std::size_t,std::size_t> dynamic_size_in_bytes_of_coop_stable_top_k(std::size_t n, std::size_t k, std::size_t block_size, std::size_t num_blocks, int grainsize = default_coop_stable_top_k_grainsize_v<T>)
 {
-  std::pair count = ubu::cuda::dynamic_size_in_bytes_of_coop_count_keys(num_buckets);
-  std::pair scan = ubu::cuda::dynamic_size_in_bytes_of_coop_exclusive_scan<std::uint32_t>(block_size, num_blocks);
+  std::pair nth_key = ubu::cuda::dynamic_size_in_bytes_of_coop_nth_key(num_buckets, block_size, num_blocks);
 
   // XXX TODO the elements of the last copy are survivors with their positions, and coop_copy_if's precondition asks for
   //          room to stage a tile of them in each block's workspace
@@ -47,13 +44,12 @@ constexpr std::pair<std::size_t,std::size_t> dynamic_size_in_bytes_of_coop_stabl
   //          dynamic_size_in_bytes_of_coop_copy_if ought to be told what a copy stages
   std::pair copy = ubu::cuda::dynamic_size_in_bytes_of_coop_copy_if<T>(n, block_size, grainsize);
 
-  // a block counts, scans and copies one after the other
-  std::size_t block_size_in_bytes = std::max({count.first, scan.first, copy.first});
+  // a block finds a digit and copies one after the other
+  std::size_t block_size_in_bytes = std::max(nth_key.first, copy.first);
 
-  // the grid holds the buffer, the counts of a digit and their cumulative counts, and beside them what its count, its scan or its copy takes
+  // the grid holds the buffer, and beside it what finding a digit or a copy takes
   std::size_t grid_size_in_bytes = ubu::dynamic_size_in_bytes_of_coop_alloca(buffer_size_of_coop_stable_top_k(n, k) * sizeof(T))
-                                 + 2 * ubu::dynamic_size_in_bytes_of_coop_alloca(num_buckets * sizeof(std::uint32_t))
-                                 + std::max({count.second, scan.second, copy.second});
+                                 + std::max(nth_key.second, copy.second);
 
   return {block_size_in_bytes, grid_size_in_bytes};
 }
@@ -101,45 +97,25 @@ template<ubu::cuda::cooperative_grid_like G, ubu::sized_vector_like S, ubu::span
   #pragma unroll
   for(int d = 0; d < num_digits<T>; ++d)
   {
-    uninitialized_coop_array<std::uint32_t,G> counts(grid, num_buckets);
-    uninitialized_coop_array<std::uint32_t,G> cumulative_counts(grid, num_buckets);
-
     // the candidates are the survivors whose digits above digit d are cutoff's
     auto candidates = filter(survivors, [=](T element)
     {
       return digits_above<T>(element, d) == digits_above<T>(cutoff, d);
     });
 
-    // count the candidates by digit d, the largest digit first
-    coop_count_keys(grid, transform(candidates, [=](T candidate)
+    // the kth largest is the candidate at position k - num_greater - 1 when the candidates are ordered from the largest
+    // find the bucket of its digit d, the number of candidates in the buckets before it, and the number in it
+    auto [bucket, num_before, num_in_bucket] = coop_nth_key(grid, transform(candidates, [=](T candidate)
     {
       return largest_first(digit_of<T>(candidate, d));
-    }), counts.all());
-
-    // cumulative_counts[b] is the number of candidates in bucket b or a bucket before it
-    // each thread of grid takes a run of consecutive counts: one count or none, when grid has a thread for each bucket
-    int run = ceil_div(num_buckets, int(size(grid)));
-    auto my_counts = crop(counts.all(), id(grid) * run, run);
-    auto my_cumulative_counts = crop(cumulative_counts.all(), id(grid) * run, run);
-
-    // this thread sums its run, receives the sum of the runs before its own, and scans its run beginning from it
-    std::uint32_t sum = reduce(my_counts, std::plus{}).value_or(0);
-    std::uint32_t num_before = coop_exclusive_scan(grid, std::uint32_t(0), sum, std::plus{});
-    inclusive_scan(my_counts, my_cumulative_counts, num_before, std::plus{});
-    synchronize(grid);
-
-    // the kth largest is in the first bucket where that number reaches its rank among the candidates
-    int bucket = *std::ranges::partition_point(std::views::iota(0, num_buckets), [&](int b)
-    {
-      return cumulative_counts[b] < k - num_greater;
-    });
+    }), num_buckets, k - num_greater - 1);
 
     // that bucket's elements are the candidates now, and the buckets before it hold greater elements
     cutoff = with_digit<T>(cutoff, d, largest_first(bucket));
-    num_greater += cumulative_counts[bucket] - counts[bucket];
+    num_greater += num_before;
 
     // when the survivors do not fit in the buffer and the greater elements and the candidates do, keep those there
-    if(shape(survivors) > buffer.size() and num_greater + counts[bucket] <= buffer.size())
+    if(shape(survivors) > buffer.size() and num_greater + num_in_bucket <= buffer.size())
     {
       auto [num_read, num_kept] = cuda::coop_copy_if(grid, elements, buffer.all(), [=](T element)
       {
@@ -148,9 +124,6 @@ template<ubu::cuda::cooperative_grid_like G, ubu::sized_vector_like S, ubu::span
 
       survivors = concat(trim(buffer.all(), size_type(num_kept)), drop(elements, size_type(num_read)));
     }
-
-    // the counters are released once every thread has read them
-    synchronize(grid);
   }
 
   // cutoff is the kth largest: num_greater survivors are greater than it, and the earliest k - num_greater of those
