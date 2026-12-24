@@ -38,7 +38,8 @@ constexpr std::pair<std::size_t,std::size_t> workspace_shape_for_simple_top_k(st
 
 
 // copies the k largest elements of input to result, where k is the size of result:
-// the elements greater than the kth largest in input's order, then elements equal to the kth largest
+// in input's order when every element equal to the kth largest is one of them,
+// and otherwise the elements greater than the kth largest in input's order, then elements equal to the kth largest
 // precondition: 0 < k and k <= the size of input, which meets the preconditions of coop_top_k;
 //               the elements are unsigned integers
 template<ubu::sized_vector_like I, ubu::sized_vector_like R>
@@ -68,7 +69,8 @@ template<class T>
 using device_vector = std::vector<T, ubu::cuda::managed_allocator<T>>;
 
 
-// the host's answer: the elements greater than the kth largest in input's order, then elements equal to it that make k
+// the host's answer: the k largest in input's order when every element equal to the kth largest is one of them,
+// and otherwise the elements greater than the kth largest in input's order, then elements equal to it that make k
 template<class T>
 std::vector<T> host_top_k(const std::vector<T>& input, std::size_t k)
 {
@@ -76,10 +78,16 @@ std::vector<T> host_top_k(const std::vector<T>& input, std::size_t k)
   std::nth_element(sorted.begin(), sorted.begin() + (k - 1), sorted.end(), std::greater<T>());
   T kth = sorted[k - 1];
 
+  // whether the elements at or above the kth largest are exactly k
+  bool no_more_equal = std::size_t(std::ranges::count_if(input, [=](T x)
+  {
+    return x >= kth;
+  })) == k;
+
   std::vector<T> result;
   for(T x : input)
   {
-    if(x > kth)
+    if(x > kth or (no_more_equal and x == kth))
     {
       result.push_back(x);
     }

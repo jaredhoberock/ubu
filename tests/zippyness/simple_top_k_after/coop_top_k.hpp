@@ -1,7 +1,7 @@
 #pragma once
 
-// coop_top_k finds the kth largest element a digit at a time with coop_count_keys and coop_exclusive_scan,
-// copies the elements greater than it with cuda::coop_copy_if, and fills the rest of its result with coop_fill
+// coop_top_k reads a digit at a time with coop_count_keys and coop_exclusive_scan until it finds the k largest elements
+// or the kth largest, copies elements with cuda::coop_copy_if, and fills what is left of its result with coop_fill
 #include "digits.hpp"
 #include <algorithm>
 #include <concepts>
@@ -18,7 +18,7 @@
 // XXX the kernels of simple_top_k_after.cpp do not spill to local memory with these
 //     a kernel which does more than they do may spill, and needs a smaller grainsize
 template<class T>
-inline constexpr int default_coop_top_k_grainsize_v = sizeof(T) == 8 ? 9 : 13;
+inline constexpr int default_coop_top_k_grainsize_v = sizeof(T) == 8 ? 7 : 13;
 
 
 // the buffer of a grid's coop_top_k has room for k elements and a 128th of the source
@@ -52,8 +52,10 @@ constexpr std::pair<std::size_t,std::size_t> dynamic_size_in_bytes_of_coop_top_k
 }
 
 
-// copies the k largest elements of source to result: the elements greater than the kth largest in source's order,
-// then elements equal to the kth largest
+// copies the k largest elements of source to result
+//
+// when every element of source equal to the kth largest is one of them, they are in source's order
+// otherwise the elements greater than the kth largest come first, in source's order, and elements equal to it follow
 //
 // precondition:
 //   * k is the size of result, and 0 < k <= size(source)
@@ -91,9 +93,12 @@ template<ubu::cuda::cooperative_grid_like G, ubu::sized_vector_like S, ubu::span
   T cutoff = 0;
   size_type num_greater = 0;
 
-  // read every digit, the leading digit first
+  // the k largest are found once the greater elements and the candidates are k elements: the digits left would not change them
+  bool found_k_largest = false;
+
+  // read digits until then, the leading digit first
   #pragma unroll
-  for(int d = 0; d < num_digits<T>; ++d)
+  for(int d = 0; d < num_digits<T> and not found_k_largest; ++d)
   {
     uninitialized_coop_array<std::uint32_t,G> counts(grid, num_buckets);
     uninitialized_coop_array<std::uint32_t,G> cumulative_counts(grid, num_buckets);
@@ -131,6 +136,7 @@ template<ubu::cuda::cooperative_grid_like G, ubu::sized_vector_like S, ubu::span
     // that bucket's elements are the candidates now, and the buckets before it hold greater elements
     cutoff = with_digit<T>(cutoff, d, largest_first(bucket));
     num_greater += cumulative_counts[bucket] - counts[bucket];
+    found_k_largest = num_greater + counts[bucket] == k;
 
     // when the survivors do not fit in the buffer and the greater elements and the candidates do, keep those there
     if(shape(survivors) > buffer.size() and num_greater + counts[bucket] <= buffer.size())
@@ -147,15 +153,27 @@ template<ubu::cuda::cooperative_grid_like G, ubu::sized_vector_like S, ubu::span
     synchronize(grid);
   }
 
-  // cutoff is the kth largest, and num_greater survivors are greater than it: copy them to the beginning of result
-  if(num_greater > 0)
+  if(found_k_largest)
   {
-    cuda::coop_copy_if(grid, survivors, trim(result, num_greater), [=](T element)
+    // the survivors at or above cutoff are the k largest
+    cuda::coop_copy_if(grid, survivors, result, [=](T element)
     {
-      return element > cutoff;
+      return element >= cutoff;
     }, grainsize);
   }
+  else
+  {
+    // every digit was read: cutoff is the kth largest, and num_greater survivors are greater than it
+    // copy them to the beginning of result
+    if(num_greater > 0)
+    {
+      cuda::coop_copy_if(grid, survivors, trim(result, num_greater), [=](T element)
+      {
+        return element > cutoff;
+      }, grainsize);
+    }
 
-  // the rest of result are elements equal to the kth largest
-  coop_fill(grid, drop(result, num_greater), cutoff);
+    // the rest of result are elements equal to the kth largest
+    coop_fill(grid, drop(result, num_greater), cutoff);
+  }
 }
